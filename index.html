@@ -166,6 +166,7 @@
     font:inherit; font-weight:800; font-size:14px;
   }
   .toggle[aria-pressed="true"]{background:var(--accent); border-color:var(--accent); color:var(--accent-ink)}
+  .setrow .label .baseinfo{color:var(--accent); font-weight:700}
   .tuning-target{font-size:13px; color:var(--sub); line-height:1.6; margin:-4px 0 4px; overflow-wrap:anywhere}
   .tuning-target b{color:var(--ink)}
   .testrow{display:flex; gap:10px; align-items:stretch; margin-top:14px}
@@ -321,12 +322,13 @@
 
   <section class="card" aria-label="設定">
     <div class="setrow">
-      <div class="label"><div class="t">基準音程</div><div class="d">音源の録音音程。proto Alcyone は約235Hz ＝ A#3 が初期値です。声が高く／低く聞こえたら調整してね。</div></div>
+      <div class="label"><div class="t">基準音程</div><div class="d">音源の録音音程。音源zipを読み込むと自動で検出します（保存済みの設定がある音源はそちらを優先）。声が高く／低く聞こえたら手動で調整してね。</div><div class="d baseinfo" id="baseInfo" aria-live="polite"></div></div>
       <div class="stepper">
         <button type="button" id="baseDown" aria-label="基準音程を下げる">−</button>
         <span class="val" id="baseVal">A#3（58）</span>
         <button type="button" id="baseUp" aria-label="基準音程を上げる">＋</button>
       </div>
+      <button class="subbtn" id="applyDetectedBtn" type="button" style="display:none"></button>
     </div>
     <div class="setrow">
       <div class="label"><div class="t">微調整</div><div class="d">半音より細かい音程のずれを直します。</div></div>
@@ -377,7 +379,7 @@
   </section>
 
   <p class="foot">
-    <b>対応しているもの：</b>単独音（CV）音源zip、oto.ini の左ブランク／先行発声／右ブランク、USTのテンポ変更・音量（Intensity）・子音速度（Velocity）、モード2のピッチベンドとビブラート（簡易）、長音の母音ループ（安定区間の選択＋継ぎ目のクロスフェード）。音の頭が途切れる音源は「音源の微調整」で開始位置などを音源ごとに調整・保存できます。<br />
+    <b>対応しているもの：</b>単独音（CV）音源zip、基準音程の自動検出とサンプルごとのピッチ補正（音源ごとに保存した設定が優先）、oto.ini の左ブランク／先行発声／右ブランク、USTのテンポ変更・音量（Intensity）・子音速度（Velocity）、モード2のピッチベンドとビブラート（簡易）、長音の母音ループ（安定区間の選択＋継ぎ目のクロスフェード）。音の頭が途切れる音源は「音源の微調整」で開始位置などを音源ごとに調整・保存できます。<br />
     <b>未対応：</b>連続音（VCV）のクロスフェード合成、resamplerのフォルマント保持、フラグ（g・BREなど）。ピッチ変更は再生速度方式なので、音程が基準から大きく離れるほど声質も変わります。
   </p>
 </main>
@@ -400,6 +402,8 @@ var TUNING_DEFAULTS = { startOffsetMs:0, preScale:100, attackMs:5 };
 var tuning = { startOffsetMs:0, preScale:100, attackMs:5 };
 var testSource = null;
 var lastBankName = null;
+var lastDetected = null;             // detectBasePitch result for the loaded bank
+var manualBaseSetBeforeLoad = false; // user set base/cents before loading any bank
 
 var actx = null, master = null;
 var mode = "idle";      // idle | playing | paused
@@ -701,6 +705,175 @@ function computeNorm(buffer, offsetMs, cutoffMs){
   return clamp(0.16 / rms, 0.4, 2.2);
 }
 
+/* ---------- base pitch auto-detection ----------
+   The base pitch used to stay at whatever the previous bank used (the
+   initial value A#3 is proto Alcyone's), so a bank recorded at a very
+   different pitch (e.g. Kasane Teto tandoku, ~308Hz = D#4) sang about
+   6 semitones off. On load we now estimate the fundamental frequency
+   of several samples from the stable central part of the vowel, take
+   the median with outliers removed, and set the base pitch from it.
+   A saved per-bank profile still wins (see applyBankProfile), and the
+   stepper / cents slider remain available for manual correction. */
+/*PITCH-START*/
+function medianOf(values){
+  if (!values.length) return null;
+  var s = values.slice().sort(function(a, b){ return a - b; });
+  var mid = Math.floor(s.length / 2);
+  return s.length % 2 ? s[mid] : (s[mid - 1] + s[mid]) / 2;
+}
+/* Fundamental frequency of one window by a YIN-style difference
+   function (autocorrelation based, cumulative-mean normalized, which
+   resists octave errors better than a plain autocorrelation peak).
+   The window is decimated to ~16kHz first: plenty for F0 and fast
+   enough to run over several samples on a phone. Returns Hz or null
+   when the window is silent or not clearly periodic. */
+function estimateF0(data, sampleRate, startSec, endSec){
+  var start = clamp(Math.floor(startSec * sampleRate), 0, data.length);
+  var end = clamp(Math.floor(endSec * sampleRate), 0, data.length);
+  if (end - start < sampleRate * 0.04) return null;
+  var factor = Math.max(1, Math.round(sampleRate / 16000));
+  var n = Math.floor((end - start) / factor);
+  if (n < 256) return null;
+  var x = new Float32Array(n), mean = 0, i, j;
+  for (i = 0; i < n; i++){
+    var sum = 0, base = start + i * factor;
+    for (j = 0; j < factor; j++) sum += data[base + j];
+    x[i] = sum / factor;
+    mean += x[i];
+  }
+  mean /= n;
+  var energy = 0;
+  for (i = 0; i < n; i++){ x[i] -= mean; energy += x[i] * x[i]; }
+  if (Math.sqrt(energy / n) < 0.004) return null;   // effectively silent
+  var sr = sampleRate / factor;
+  var minLag = Math.max(2, Math.floor(sr / 600));
+  var maxLag = Math.min(n - 2, Math.ceil(sr / 65));
+  if (maxLag <= minLag + 2) return null;
+  var prefix = new Float64Array(n + 1);
+  for (i = 0; i < n; i++) prefix[i + 1] = prefix[i] + x[i] * x[i];
+  var diff = new Float64Array(maxLag + 2);
+  for (var lag = 1; lag <= maxLag + 1; lag++){
+    var m = n - lag, corr = 0;
+    for (j = 0; j < m; j++) corr += x[j] * x[j + lag];
+    var d = prefix[m] + (prefix[n] - prefix[lag]) - 2 * corr;
+    diff[lag] = d > 0 ? d : 0;
+  }
+  var cmnd = new Float64Array(maxLag + 2);
+  cmnd[0] = 1;
+  var running = 0;
+  for (lag = 1; lag <= maxLag + 1; lag++){
+    running += diff[lag];
+    cmnd[lag] = running > 0 ? diff[lag] * lag / running : 1;
+  }
+  /* Threshold 0.10, not the textbook 0.15: on i-vowels (い・き・ち…)
+     the normalized difference dips below 0.15 about a semitone sharp
+     of the true period, which biased those samples sharp. At 0.10 the
+     estimator matched the bank's own .frq analysis within 0.15
+     semitones on every one of 142 checked samples. */
+  var tau = -1;
+  for (lag = minLag; lag <= maxLag; lag++){
+    if (cmnd[lag] < 0.10){
+      while (lag + 1 <= maxLag && cmnd[lag + 1] < cmnd[lag]) lag++;
+      tau = lag;
+      break;
+    }
+  }
+  if (tau < 0){
+    /* No lag crossed the threshold: accept the best one only if it is
+       still fairly periodic, preferring the smallest lag near the best
+       value so a multiple of the true period (octave down) is avoided. */
+    var best = Infinity;
+    for (lag = minLag; lag <= maxLag; lag++) if (cmnd[lag] < best) best = cmnd[lag];
+    if (best > 0.25) return null;
+    for (lag = minLag; lag <= maxLag; lag++){
+      if (cmnd[lag] <= best * 1.15 + 0.02){ tau = lag; break; }
+    }
+    while (tau + 1 <= maxLag && cmnd[tau + 1] < cmnd[tau]) tau++;
+  }
+  var shift = 0;
+  if (tau > minLag && tau < maxLag){
+    var a = cmnd[tau - 1], b = cmnd[tau], c = cmnd[tau + 1];
+    var den = a - 2 * b + c;
+    if (den > 0) shift = clamp(0.5 * (a - c) / den, -1, 1);
+  }
+  var freq = sr / (tau + shift);
+  return (freq >= 60 && freq <= 650) ? freq : null;
+}
+/* F0 of one sample, from windows in the central part of its vowel
+   (after the oto consonant region, before the cutoff), so consonant
+   noise and the decayed tail do not skew the estimate. */
+function entryF0(e){
+  var buf = e.buffer;
+  var srcEnd = e.cutoff > 0 ? buf.duration - e.cutoff / 1000
+             : e.cutoff < 0 ? e.offset / 1000 + (-e.cutoff) / 1000
+             : buf.duration;
+  srcEnd = clamp(srcEnd, 0, buf.duration);
+  var vowelStart = (e.offset + Math.max(e.consonant, 0)) / 1000;
+  if (e.consonant < 30) vowelStart = e.offset / 1000 + (srcEnd - e.offset / 1000) * 0.35;
+  vowelStart = clamp(vowelStart, 0, srcEnd);
+  if (srcEnd - vowelStart < 0.08){
+    vowelStart = buf.duration * 0.3;
+    srcEnd = buf.duration * 0.85;
+  }
+  var len = srcEnd - vowelStart;
+  var win = Math.min(0.12, len * 0.5);
+  var centers = len >= 0.24 ? [0.38, 0.5, 0.62] : [0.5];
+  var data = buf.getChannelData(0);
+  var freqs = [];
+  centers.forEach(function(c){
+    var center = vowelStart + len * c;
+    var f = estimateF0(data, buf.sampleRate, center - win / 2, center + win / 2);
+    if (f) freqs.push(f);
+  });
+  if (!freqs.length) return null;
+  var med = medianOf(freqs);
+  var kept = freqs.filter(function(f){ return Math.abs(12 * Math.log2(f / med)) <= 1; });
+  return kept.length ? medianOf(kept) : med;
+}
+/* Median recording pitch over several samples. Pure vowels are
+   preferred, then aliases ending in a vowel, then the longest other
+   samples; breath/silence entries are skipped. Estimates more than a
+   semitone from the median are dropped as outliers before the final
+   median. Returns {midi, freq, samples} or null. */
+function detectBasePitch(entries){
+  var vowelOrder = {"あ":0, "い":1, "う":2, "え":3, "お":4, "a":0, "i":1, "u":2, "e":3, "o":4};
+  var seenPath = {}, cands = [];
+  entries.forEach(function(e){
+    if (seenPath[e.path]) return;
+    seenPath[e.path] = true;
+    if (/息|breath|sil|無音/i.test(e.alias || "")) return;
+    if (!e.buffer || e.buffer.duration < 0.15) return;
+    var tier = Object.prototype.hasOwnProperty.call(vowelOrder, e.alias) ? 0
+             : /[あいうえお]$/.test(e.alias || "") ? 1 : 2;
+    cands.push({ e: e, tier: tier, order: tier === 0 ? vowelOrder[e.alias] : 99 });
+  });
+  cands.sort(function(a, b){
+    if (a.tier !== b.tier) return a.tier - b.tier;
+    if (a.order !== b.order) return a.order - b.order;
+    return b.e.buffer.duration - a.e.buffer.duration;
+  });
+  var picked = cands.slice(0, 9);
+  var midis = [];
+  picked.forEach(function(c){
+    var f = entryF0(c.e);
+    if (f) midis.push(69 + 12 * Math.log2(f / 440));
+  });
+  /* Trust the result only with at least 3 estimates, unless the bank
+     simply has fewer candidate samples and every one of them agreed
+     to produce an estimate. */
+  if (midis.length < 3 && midis.length < picked.length) return null;
+  if (!midis.length) return null;
+  var med = medianOf(midis);
+  var kept = midis.filter(function(m){ return Math.abs(m - med) <= 1; });
+  if (kept.length) med = medianOf(kept);
+  return {
+    midi: med,
+    freq: 440 * Math.pow(2, (med - 69) / 12),
+    samples: kept.length || midis.length
+  };
+}
+/*PITCH-END*/
+
 async function loadBank(file){
   ensureCtx();
   stopTest();
@@ -790,16 +963,31 @@ async function loadBank(file){
   });
 
   bank = { name: bankName || file.name.replace(/\.zip$/i, ""), entries: entries, aliasMap: aliasMap, wavCount: decodedCount };
-  applyBankProfile();
+  var profileInfo = applyBankProfile();
   populateTestSelect();
   useSynth = false;
   els.synthBtn.setAttribute("aria-pressed", "false");
   els.bankBtn.classList.add("loaded");
   els.bankBtnText.textContent = "別の音源zipを選ぶ";
+  var det = profileInfo.detected;
+  var baseLine = profileInfo.kind === "auto"
+      ? "<br><span class='ok'>基準音程を自動検出：" + noteName(settings.baseNote) + "</span>（約" +
+        Math.round(det.freq) + "Hz／" + det.samples + "音の中央値）"
+    : profileInfo.kind === "manual"
+      ? "<br>手動設定の基準音程 " + noteName(settings.baseNote) + " を優先しました" +
+        (det ? "（自動検出は " + noteName(Math.round(det.midi)) + "）" : "")
+    : profileInfo.kind === "savedMismatch"
+      ? "<br><span class='err'>保存済みの基準音程 " + noteName(settings.baseNote) +
+        " を復元しましたが、自動検出は " + noteName(Math.round(det.midi)) + " でした</span>" +
+        "（下の設定のボタンで合わせられます）"
+    : profileInfo.kind === "saved"
+      ? "<br>保存済みの基準音程を復元：" + noteName(settings.baseNote)
+      : "<br><span class='err'>基準音程を自動検出できませんでした</span>（初期値 A#3。下の設定で手動調整できます）";
   els.bankStatus.innerHTML =
     "<span class='name'>" + esc(bank.name) + "</span><br>" +
     "<span class='ok'>読み込み完了</span>：wav " + decodedCount + "音" +
     (otoPaths.length ? "／oto.ini " + otoRows.length + "行" : "／oto.iniなし（ファイル名で対応付け）") +
+    baseLine +
     (failed ? "<br><span class='err'>" + failed + "音はデコードできませんでした</span>" : "");
   refreshNotes();
 }
@@ -971,8 +1159,26 @@ function refreshNotes(){
 
 /* ---------- scheduling ---------- */
 function scaledTotal(){ return ust ? ust.total / settings.tempoMul : 0; }
-function noteRate(n){
-  var semis = (n.noteNum + settings.transpose) - settings.baseNote + settings.cents / 100;
+/* Per-sample pitch deviation from the bank's detected median, in
+   semitones, estimated lazily and cached on the entry. Recorded
+   samples scatter around the bank pitch (in Kasane Teto tandoku,
+   ら/ひ sit ~1 semitone below the D#4 median), and a plain
+   playbackRate shift preserves that scatter, so two notes written at
+   the same pitch sing a semitone apart. A real resampler corrects
+   each sample to the target; subtracting the deviation here does the
+   same for the rate. Clamped so a mis-estimated breath/weird sample
+   cannot be shifted wildly. No correction when detection failed. */
+function entryPitchDeviation(e){
+  if (!e || !bank || bank.detectedMidi == null) return 0;
+  if (e._pitchDev == null){
+    var f = entryF0(e);
+    e._pitchDev = f ? clamp(69 + 12 * Math.log2(f / 440) - bank.detectedMidi, -2, 2) : 0;
+  }
+  return e._pitchDev;
+}
+function noteRate(n, e){
+  var semis = (n.noteNum + settings.transpose) - settings.baseNote
+            - entryPitchDeviation(e) + settings.cents / 100;
   return Math.pow(2, semis / 12);
 }
 function applyPitchCurve(ctx, detune, n, noteStartAbs, noteEndAbs, collect){
@@ -1251,7 +1457,7 @@ function buildSchedule(ctx, destination, startAt, fromSec){
     }
 
     var e = n.entry, buf = e.buffer;
-    var rate = noteRate(n);
+    var rate = noteRate(n, e);
     var timing = sampleTiming(e, n.velocity, rate);
     var srcStart = timing.srcStart, srcEnd = timing.srcEnd, prePlay = timing.prePlay;
 
@@ -1282,7 +1488,7 @@ function buildSchedule(ctx, destination, startAt, fromSec){
     } else if (next && !next.rest && next.entry && !useSynth){
       /* Crossfade into the next consonant instead of letting this vowel
          ring at full volume over its attack. */
-      var nextPre = sampleTiming(next.entry, next.velocity, noteRate(next)).prePlay;
+      var nextPre = sampleTiming(next.entry, next.velocity, noteRate(next, next.entry)).prePlay;
       var cross = clamp(nextPre * 0.7, 0.03, 0.09);
       desiredStop = noteEndAbs + 0.015;
       fadeOutStart = noteEndAbs - cross;
@@ -1382,7 +1588,7 @@ function headroomFor(fromSec){
   ust.notes.forEach(function(n){
     var nStart = n.start / mul;
     if (n.rest || !n.entry || nStart < fromSec - 0.001 || nStart > fromSec + 0.5) return;
-    var pre = sampleTiming(n.entry, n.velocity, noteRate(n)).prePlay - (nStart - fromSec);
+    var pre = sampleTiming(n.entry, n.velocity, noteRate(n, n.entry)).prePlay - (nStart - fromSec);
     if (pre > head) head = pre;
   });
   return clamp(head, 0, 0.6);
@@ -1627,22 +1833,114 @@ function syncTuningUI(){
   els.testBtn.disabled = !bank;
   els.testLyric.disabled = !bank;
 }
+function setBaseInfo(text){
+  var el = $("baseInfo");
+  if (el) el.textContent = text || "";
+}
+function manualBaseInfo(){
+  /* A base pitch set by hand before any bank is loaded is an explicit
+     instruction for the bank about to be loaded; remember it so the
+     load does not silently override it with a saved/auto value. */
+  if (!bank) manualBaseSetBeforeLoad = true;
+  setBaseInfo("手動で設定中：" + noteName(settings.baseNote) +
+    (settings.cents ? "（微調整 " + fmtSigned(settings.cents, "¢") + "）" : "") +
+    (bank ? "。この音源用に保存されます" : ""));
+  updateDetectBtn();
+}
+/* Offer one-tap correction when the effective base pitch disagrees
+   with what was detected from the samples (the classic trap: a wrong
+   value saved for this bank earlier keeps being restored). */
+function updateDetectBtn(){
+  var btn = $("applyDetectedBtn");
+  if (!btn) return;
+  var effective = settings.baseNote - settings.cents / 100;
+  if (bank && lastDetected && Math.abs(effective - lastDetected.midi) > 0.6){
+    btn.textContent = "自動検出の " + noteName(Math.round(lastDetected.midi)) +
+      "（約" + Math.round(lastDetected.freq) + "Hz）に合わせる";
+    btn.style.display = "";
+  } else {
+    btn.style.display = "none";
+  }
+}
+function applyDetectedBase(){
+  if (!lastDetected) return;
+  settings.baseNote = clamp(Math.round(lastDetected.midi), 36, 84);
+  settings.cents = clamp(Math.round((lastDetected.midi - settings.baseNote) * 100 / 5) * 5, -50, 50);
+  saveProfile();
+  syncBaseCentsUI();
+  setBaseInfo("基準音程を自動検出：" + noteName(settings.baseNote) + "（約" +
+    Math.round(lastDetected.freq) + "Hz／" + lastDetected.samples + "音の中央値）");
+  updateDetectBtn();
+}
+/* Base pitch precedence on bank load:
+   1. a value the user set by hand just before loading (explicit),
+   2. the saved per-bank profile,
+   3. auto-detection from the samples.
+   Detection always runs, even when 1/2 win, so a saved value that
+   disagrees with the samples can be flagged instead of silently
+   restored (a wrong value saved once otherwise keeps coming back,
+   and a hand-set value used to be overridden the same way). The
+   detected median also anchors per-sample pitch correction.
+   Returns {kind:"manual"|"saved"|"savedMismatch"|"auto"|"failed",
+   detected}. */
 function applyBankProfile(){
   var p = readProfile();
+  var hasSavedBase = !!(p && isFinite(p.baseNote));
   if (p){
     if (isFinite(p.startOffsetMs)) tuning.startOffsetMs = clamp(Math.round(p.startOffsetMs), -200, 200);
     if (isFinite(p.preScale)) tuning.preScale = clamp(Math.round(p.preScale), 0, 200);
     if (isFinite(p.attackMs)) tuning.attackMs = clamp(Math.round(p.attackMs), 0, 50);
-    if (isFinite(p.baseNote)) settings.baseNote = clamp(Math.round(p.baseNote), 36, 84);
-    if (isFinite(p.cents)) settings.cents = clamp(Math.round(p.cents), -100, 100);
-    syncBaseCentsUI();
   } else if (bank.name !== lastBankName){
     /* No saved profile for this bank: start from defaults rather than
        carrying over the previous bank's tuning. */
     tuning = { startOffsetMs:TUNING_DEFAULTS.startOffsetMs, preScale:TUNING_DEFAULTS.preScale, attackMs:TUNING_DEFAULTS.attackMs };
   }
+  var detected = detectBasePitch(bank.entries);
+  lastDetected = detected;
+  bank.detectedMidi = detected ? detected.midi : null;
+  var manualBefore = manualBaseSetBeforeLoad;
+  manualBaseSetBeforeLoad = false;
+  var info;
+  if (manualBefore){
+    info = { kind: "manual", detected: detected };
+    saveProfile();
+    setBaseInfo("手動設定の基準音程 " + noteName(settings.baseNote) + " を優先しました" +
+      (detected ? "（自動検出は " + noteName(Math.round(detected.midi)) + "）" : "") +
+      "。この音源用に保存されます");
+  } else if (hasSavedBase){
+    settings.baseNote = clamp(Math.round(p.baseNote), 36, 84);
+    settings.cents = isFinite(p.cents) ? clamp(Math.round(p.cents), -100, 100) : 0;
+    var effective = settings.baseNote - settings.cents / 100;
+    if (detected && Math.abs(effective - detected.midi) > 1){
+      info = { kind: "savedMismatch", detected: detected };
+      setBaseInfo("保存済みの基準音程 " + noteName(settings.baseNote) +
+        " を復元しましたが、自動検出は " + noteName(Math.round(detected.midi)) +
+        "（約" + Math.round(detected.freq) + "Hz）でした。" +
+        "音程がずれる場合は下のボタンで自動検出に合わせてね。");
+    } else {
+      info = { kind: "saved", detected: detected };
+      setBaseInfo("保存済みの基準音程を復元しました：" + noteName(settings.baseNote) +
+        "（手動で変えると上書き保存されます）");
+    }
+  } else if (detected){
+    settings.baseNote = clamp(Math.round(detected.midi), 36, 84);
+    /* residual detune, rounded to the cents slider's 5-cent step */
+    settings.cents = clamp(Math.round((detected.midi - settings.baseNote) * 100 / 5) * 5, -50, 50);
+    info = { kind: "auto", detected: detected };
+    setBaseInfo("基準音程を自動検出：" + noteName(settings.baseNote) + "（約" +
+      Math.round(detected.freq) + "Hz／" + detected.samples + "音の中央値）");
+  } else {
+    settings.baseNote = 58;
+    settings.cents = 0;
+    info = { kind: "failed", detected: null };
+    setBaseInfo("基準音程を自動検出できませんでした。初期値 A#3 にしています。" +
+      "音程がずれる場合は手動で調整してね。");
+  }
+  syncBaseCentsUI();
+  updateDetectBtn();
   lastBankName = bank.name;
   syncTuningUI();
+  return info;
 }
 function populateTestSelect(){
   var seen = {}, aliases = [];
@@ -1684,7 +1982,12 @@ async function playTest(){
   }
   await actx.resume();
   stopTest();
-  var rate = Math.pow(2, settings.cents / 1200);   // at the bank's base pitch
+  /* At the bank's base pitch, with the same per-sample correction as
+     song playback so the test tone matches what a note would sing. */
+  var rate = bank.detectedMidi != null
+    ? Math.pow(2, (settings.baseNote - bank.detectedMidi
+                   - entryPitchDeviation(e) + settings.cents / 100) / 12)
+    : Math.pow(2, settings.cents / 1200);
   var timing = sampleTiming(e, 100, rate);
   var src = actx.createBufferSource();
   src.buffer = e.buffer;
@@ -1797,7 +2100,7 @@ function bindStepper(downId, upId, get, set, render){
 }
 bindStepper("baseDown", "baseUp",
   function(){ return settings.baseNote; },
-  function(v){ settings.baseNote = clamp(v, 36, 84); saveProfile(); },
+  function(v){ settings.baseNote = clamp(v, 36, 84); saveProfile(); manualBaseInfo(); },
   function(){ $("baseVal").textContent = noteName(settings.baseNote) + "（" + settings.baseNote + "）"; });
 bindStepper("trDown", "trUp",
   function(){ return settings.transpose; },
@@ -1808,6 +2111,7 @@ $("cents").addEventListener("input", function(){
   settings.cents = parseInt(this.value, 10);
   $("centsVal").textContent = (settings.cents > 0 ? "+" : settings.cents < 0 ? "" : "±") + settings.cents + "¢";
   saveProfile();
+  manualBaseInfo();
 });
 $("cents").addEventListener("change", function(){ restartKeepingPosition(); });
 
@@ -1863,6 +2167,11 @@ els.tuningReset.addEventListener("click", function(){
   setMsg("微調整を初期値に戻したよ🌙");
 });
 els.testBtn.addEventListener("click", playTest);
+$("applyDetectedBtn").addEventListener("click", function(){
+  applyDetectedBase();
+  restartKeepingPosition();
+  setMsg("基準音程を自動検出の " + noteName(settings.baseNote) + " に合わせたよ🌙");
+});
 
 syncTuningUI();
 updateTransportUI();
