@@ -1,0 +1,3994 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="color-scheme" content="dark" />
+<link rel="icon" href="data:," />
+<title>スマホUTAUピアノロール（単独音のみ）</title>
+<meta name="description" content="スマホ・iPadのブラウザでUTAU単独音音源を打ち込んで歌わせるピアノロールエディタ。無料、単独音音源のみ対応で連続音（VCV）には対応していません。" />
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@400;700;800&display=swap" rel="stylesheet" />
+<style>
+:root{
+  --bg:#0b1226; --bg2:#101a38; --panel:#16224a; --panel2:#1b2a58;
+  --line:#2a3a73; --text:#eef2ff; --sub:#a9b8e8; --accent:#ffd75e;
+  --note:#5b8cff; --note-edge:#9dbdff; --note-sel:#ffd75e; --danger:#ff8fa3;
+  --ok:#7fe6b0; --keys-w:54px; --ruler-h:30px;
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{
+  margin:0; background:radial-gradient(1200px 600px at 80% -10%, #1d2f66 0%, var(--bg) 55%);
+  color:var(--text);
+  font-family:"M PLUS Rounded 1c", -apple-system, "Hiragino Maru Gothic ProN", "Hiragino Sans", sans-serif;
+  font-size:15px; line-height:1.55;
+}
+main{max-width:1240px;margin:0 auto;padding:10px 10px calc(28px + max(env(safe-area-inset-bottom,0px), var(--bottom-padding,0px)))}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+.intro{margin:2px 2px 8px;color:var(--sub);font-size:14px}
+.intro b{color:var(--text)}
+.notice{
+  margin:0 0 10px;padding:8px 12px;border:1px solid #6b5a1e;border-radius:12px;
+  background:#2a2410;color:#ffe9a8;font-weight:700;font-size:14px;
+}
+/* ---------- transport / toolbar ---------- */
+.toolbar{
+  position:sticky;top:0;z-index:30;display:flex;align-items:center;gap:8px;flex-wrap:wrap;
+  background:rgba(13,20,46,.96);border:1px solid var(--line);border-radius:16px;
+  padding:8px 10px;margin-bottom:8px;backdrop-filter:blur(6px);
+}
+.playbtn{
+  width:52px;height:52px;border-radius:50%;border:none;flex:none;
+  background:var(--accent);color:#3a2c00;display:grid;place-items:center;
+  box-shadow:0 4px 14px rgba(255,215,94,.35);
+}
+.playbtn svg{width:26px;height:26px}
+.roundbtn{
+  width:44px;height:44px;border-radius:50%;border:1px solid var(--line);flex:none;
+  background:var(--panel);color:var(--text);display:grid;place-items:center;
+}
+.roundbtn svg{width:20px;height:20px}
+.now{display:flex;align-items:center;gap:8px;min-width:0}
+.now .lyric{
+  width:44px;height:44px;flex:none;display:grid;place-items:center;border-radius:12px;
+  background:var(--panel2);border:1px solid var(--line);font-size:20px;font-weight:800;color:var(--accent);
+}
+.now .meta{font-size:12px;color:var(--sub);line-height:1.35;min-width:0}
+.now .meta .nname{font-size:14px;font-weight:800;color:var(--text)}
+.tempo{display:flex;align-items:center;gap:6px;font-size:13px;color:var(--sub);font-weight:700}
+.tempo input{
+  width:68px;min-height:44px;text-align:center;border-radius:10px;border:1px solid var(--line);
+  background:var(--bg2);font-weight:800;font-size:16px;
+}
+.seekwrap{display:flex;align-items:center;gap:8px;flex:1 1 180px;min-width:150px}
+.seekwrap .t{font-variant-numeric:tabular-nums;font-size:13px;color:var(--sub);flex:none}
+input[type=range]{accent-color:var(--accent);min-height:36px}
+.seekwrap input[type=range]{flex:1;min-width:60px}
+.msg{min-height:1.4em;margin:0 2px 6px;font-size:14px;color:var(--ok)}
+.msg.err{color:var(--danger)}
+.editbar{
+  display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px;
+  background:var(--bg2);border:1px solid var(--line);border-radius:16px;padding:8px 10px;
+}
+.seg{display:flex;background:var(--bg);border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.seg button{
+  min-height:44px;padding:6px 14px;border:none;background:transparent;color:var(--sub);font-weight:800;
+}
+.seg button[aria-pressed=true]{background:var(--note);color:#fff}
+.editbar label{font-size:13px;color:var(--sub);font-weight:700;display:flex;align-items:center;gap:5px}
+.editbar select{
+  min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--panel);
+  padding:4px 8px;font-weight:700;
+}
+.tbtn{
+  min-height:44px;min-width:44px;padding:6px 12px;border-radius:12px;border:1px solid var(--line);
+  background:var(--panel);color:var(--text);font-weight:800;
+}
+.tbtn[aria-pressed=true]{background:var(--note);color:#fff;border-color:var(--note)}
+.tbtn:disabled{opacity:.4;cursor:default}
+.tbtn.danger{color:var(--danger)}
+.spacer{flex:1}
+/* ---------- piano roll ---------- */
+.rollframe{
+  border:1px solid var(--line);border-radius:16px;overflow:hidden;background:var(--bg2);
+  display:flex;flex-direction:column;
+}
+.rolltop{display:flex;background:#0e1734;border-bottom:1px solid var(--line)}
+.corner{
+  width:var(--keys-w);flex:none;height:var(--ruler-h);display:grid;place-items:center;
+  font-size:11px;color:var(--sub);font-weight:800;border-right:1px solid var(--line);
+}
+.rulerclip{flex:1;overflow:hidden;position:relative;height:var(--ruler-h)}
+#ruler{position:absolute;left:0;top:0;height:100%;will-change:transform}
+#ruler .bar{
+  position:absolute;top:0;height:100%;border-left:1px solid var(--line);
+  padding:4px 0 0 6px;font-size:12px;font-weight:800;color:var(--sub);white-space:nowrap;
+}
+.rollbody{display:flex}
+.keysclip{width:var(--keys-w);flex:none;overflow:hidden;position:relative;border-right:1px solid var(--line);background:#0e1734}
+#keys{position:absolute;left:0;top:0;width:100%;will-change:transform}
+.key{
+  display:flex;align-items:center;justify-content:flex-end;padding-right:6px;
+  font-size:11px;font-weight:700;color:#33406e;background:#e8edff;
+  border-bottom:1px solid #c3cdf2;user-select:none;-webkit-user-select:none;cursor:pointer;
+}
+.key.black{background:#232c52;color:#8fa2dd;border-bottom-color:#141d40}
+.key.c{color:#7a5b00}
+.key:active{filter:brightness(1.15)}
+#rollScroll{
+  flex:1;overflow:auto;position:relative;height:min(56vh,560px);min-height:300px;
+  overscroll-behavior:contain;-webkit-overflow-scrolling:touch;
+  touch-action:pan-x pan-y;
+}
+#rollScroll.drawmode{touch-action:none}
+#grid{position:relative;background:#111c40}
+#notesLayer{position:absolute;inset:0}
+.note{
+  position:absolute;border-radius:7px;background:linear-gradient(180deg,#7aa5ff,#4a78e8);
+  border:1px solid var(--note-edge);color:#fff;font-weight:800;font-size:14px;
+  display:flex;align-items:center;padding:0 16px 0 7px;overflow:hidden;white-space:nowrap;
+  touch-action:none;user-select:none;-webkit-user-select:none;cursor:grab;
+  box-shadow:0 2px 6px rgba(0,0,0,.35);
+}
+.note.sel{background:linear-gradient(180deg,#ffe28a,#f5c33d);color:#4a3700;border-color:#fff0b8}
+.note.missing{background:linear-gradient(180deg,#8a93b8,#5d6584);border-color:#aab2cc}
+.note.playing{outline:2px solid #fff;outline-offset:-2px}
+.note .grip{
+  position:absolute;right:0;top:0;bottom:0;width:16px;cursor:ew-resize;
+  background:linear-gradient(90deg,transparent,rgba(255,255,255,.35));
+}
+#playhead{
+  position:absolute;top:0;bottom:0;width:2px;background:var(--accent);
+  box-shadow:0 0 8px rgba(255,215,94,.8);pointer-events:none;display:none;z-index:5;
+}
+.rollstatus{padding:8px 12px;font-size:13px;color:var(--sub);border-top:1px solid var(--line);background:#0e1734}
+.warn{display:none;padding:8px 12px;font-size:13px;color:#ffd9de;background:#3a1622;border-top:1px solid #6e2a3c}
+.warn.show{display:block}
+/* ---------- panels ---------- */
+.panels{display:grid;grid-template-columns:1fr;gap:10px;margin-top:10px}
+@media (min-width:900px){.panels{grid-template-columns:1fr 1fr}}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:14px}
+.card h2{margin:0 0 4px;font-size:17px}
+.card .hint{color:var(--sub);font-size:13px;margin:0 0 10px}
+.filebtn{
+  display:flex;align-items:center;justify-content:center;gap:8px;min-height:52px;
+  border-radius:14px;background:var(--note);color:#fff;font-weight:800;cursor:pointer;
+  padding:10px 14px;text-align:center;
+}
+.filebtn.loaded{background:#2e7d57}
+.filebtn svg{width:22px;height:22px;flex:none}
+input[type=file]{position:absolute;width:1px;height:1px;opacity:0;overflow:hidden}
+.status{font-size:13px;color:var(--sub);margin-top:8px;overflow-wrap:anywhere}
+.status .name{color:var(--text);font-weight:800}
+.status .ok{color:var(--ok);font-weight:800}
+.status .err{color:var(--danger)}
+.subbtn{
+  width:100%;min-height:48px;margin-top:10px;border-radius:12px;border:1px solid var(--line);
+  background:var(--bg2);color:var(--text);font-weight:800;padding:8px 12px;
+}
+.subbtn[aria-pressed=true]{background:var(--note);color:#fff}
+.subbtn:disabled{opacity:.45}
+.btnrow{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.btnrow .subbtn{width:auto;flex:1 1 140px;margin-top:0}
+.exportbtn{
+  width:100%;min-height:52px;border:none;border-radius:14px;background:var(--accent);
+  color:#3a2c00;font-weight:800;display:flex;align-items:center;justify-content:center;gap:8px;padding:10px;
+}
+.exportbtn svg{width:22px;height:22px}
+.exportbtn:disabled{opacity:.5}
+.savelink{
+  display:none;margin-top:10px;text-align:center;min-height:48px;line-height:48px;
+  border-radius:12px;background:#2e7d57;color:#fff;font-weight:800;text-decoration:none;padding:0 12px;
+}
+.savelink.show{display:block}
+.textin{
+  width:100%;min-height:48px;border-radius:12px;border:1px solid var(--line);
+  background:var(--bg2);padding:8px 12px;font-size:16px;
+}
+textarea.textin{min-height:76px;resize:vertical}
+.lyricrow{display:flex;gap:8px;align-items:stretch}
+.lyricrow .textin{flex:1;text-align:center;font-size:20px;font-weight:800}
+.setrow{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:10px}
+.setrow .label{flex:1 1 160px}
+.setrow .label .t{font-weight:800}
+.setrow .label .d{font-size:12px;color:var(--sub)}
+.stepper{display:flex;align-items:center;gap:6px}
+.stepper button{
+  width:44px;height:44px;border-radius:12px;border:1px solid var(--line);
+  background:var(--bg2);font-size:20px;font-weight:800;
+}
+.stepper .val{min-width:76px;text-align:center;font-weight:800}
+.sliderwrap{display:flex;align-items:center;gap:8px;flex:1 1 180px}
+.sliderwrap input{flex:1}
+.sliderwrap .val{min-width:64px;text-align:right;font-weight:800;font-variant-numeric:tabular-nums}
+details{margin-top:12px;border-top:1px solid var(--line);padding-top:10px}
+summary{min-height:44px;display:flex;align-items:center;font-weight:800;cursor:pointer}
+select.textin{appearance:auto}
+.howto{margin:6px 0 0;padding-left:1.3em;color:var(--sub);font-size:14px}
+.howto li{margin:4px 0}
+.howto b{color:var(--text)}
+footer{margin-top:16px;text-align:center;color:var(--sub);font-size:13px}
+footer .stars{color:var(--accent);letter-spacing:.4em}
+.hidden{display:none!important}
+/* ---------- 調声（ピッチ・ビブラート） ---------- */
+#pitchLayer{position:absolute;left:0;top:0;pointer-events:none;z-index:4}
+.pitchpresets{display:flex;width:100%}
+.pitchpresets button{flex:1;padding:6px 4px}
+.pitchpresets button:disabled{opacity:.4;cursor:default}
+.pitchrow{display:grid;grid-template-columns:124px 1fr 66px;align-items:center;gap:8px;margin-top:6px}
+.pitchrow label{font-size:13px;font-weight:700;color:var(--sub)}
+.pitchrow input[type=range]{width:100%;min-width:0}
+.pitchrow .val{text-align:right;font-weight:800;font-variant-numeric:tabular-nums;font-size:14px}
+.pitchrow input:disabled{opacity:.35}
+#pitchPreview{width:100%;height:72px;display:block;margin-top:10px;background:var(--bg2);
+  border:1px solid var(--line);border-radius:12px}
+.pitchsub{margin:14px 0 0;padding-top:12px;border-top:1px solid var(--line);font-weight:800;font-size:15px}
+@media (max-width:420px){.pitchrow{grid-template-columns:104px 1fr 60px}}
+</style>
+<meta property="og:title" content="スマホUTAUピアノロール（単独音のみ）">
+<meta property="og:description" content="スマホ・iPadのブラウザでピアノロールに打ち込んでUTAU単独音音源を歌わせるエディタ。単独音のみ対応。">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://musellaalcyone.github.io/utau-mobile-player/editor.html">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:title" content="スマホUTAUピアノロール（単独音のみ）">
+<meta name="twitter:description" content="スマホ・iPadでUTAU単独音を打ち込んで歌わせるエディタ。">
+</head>
+<body>
+<main>
+  <p class="intro"><b>単独音音源zip</b>を読み込んで、ピアノロールに音符と歌詞を打ち込むと、そのまま歌わせられます。しゃくり・フォール・ビブラートの調声もできます。USTの読み込み・書き出し、wav書き出しにも対応。ファイルは端末の中だけで処理されます。</p>
+  <p class="notice">単独音音源のみ対応です。連続音（VCV）音源には対応していません。</p>
+
+  <div class="toolbar" aria-label="再生">
+    <button class="roundbtn" id="rewindBtn" type="button" aria-label="最初に戻る">
+      <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M11 6v12L3.5 12z"/><path d="M20 6v12l-7.5-6z"/></svg>
+    </button>
+    <button class="playbtn" id="playBtn" type="button" aria-label="再生">
+      <svg id="playIcon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5.5v13l11-6.5z"/></svg>
+      <svg id="pauseIcon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" style="display:none"><rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/></svg>
+    </button>
+    <button class="roundbtn" id="stopBtn" type="button" aria-label="停止">
+      <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2"/></svg>
+    </button>
+    <div class="now">
+      <div class="lyric" id="nowLyric">♪</div>
+      <div class="meta">
+        <div class="nname" id="nowNote">—</div>
+        <div id="nowPos">音符を置いて再生できます</div>
+      </div>
+    </div>
+    <label class="tempo">テンポ
+      <input type="number" id="tempoInput" min="30" max="300" step="1" value="120" inputmode="numeric" aria-label="テンポ（BPM）" />
+    </label>
+    <div class="seekwrap">
+      <span class="t" id="timeCur">0:00</span>
+      <input type="range" id="seek" min="0" max="0" step="0.05" value="0" aria-label="再生位置" />
+      <span class="t" id="timeTotal">0:00</span>
+    </div>
+  </div>
+  <div class="msg" id="msg" aria-live="polite"></div>
+
+  <div class="editbar" aria-label="編集ツール">
+    <div class="seg" role="group" aria-label="編集モード">
+      <button type="button" id="modeMove" aria-pressed="true">移動</button>
+      <button type="button" id="modeDraw" aria-pressed="false">描く</button>
+      <button type="button" id="modeErase" aria-pressed="false">消す</button>
+    </div>
+    <label>スナップ
+      <select id="snapSel" aria-label="スナップ（音符の最小単位）">
+        <option value="480">4分</option>
+        <option value="240" selected>8分</option>
+        <option value="160">3連8分</option>
+        <option value="120">16分</option>
+        <option value="60">32分</option>
+      </select>
+    </label>
+    <label>長さ
+      <select id="lenSel" aria-label="新しい音符の長さ">
+        <option value="1920">全音符</option>
+        <option value="960">2分</option>
+        <option value="480" selected>4分</option>
+        <option value="240">8分</option>
+        <option value="120">16分</option>
+      </select>
+    </label>
+    <button class="tbtn" id="undoBtn" type="button" aria-label="元に戻す">↩</button>
+    <button class="tbtn" id="redoBtn" type="button" aria-label="やり直す">↪</button>
+    <button class="tbtn danger" id="delBtn" type="button">音符を削除</button>
+    <span class="spacer"></span>
+    <button class="tbtn" id="zoomOut" type="button" aria-label="縮小">−</button>
+    <button class="tbtn" id="zoomIn" type="button" aria-label="拡大">＋</button>
+    <button class="tbtn" id="followBtn" type="button" aria-pressed="true">追従</button>
+  </div>
+
+  <section class="rollframe" aria-label="ピアノロール">
+    <div class="rolltop">
+      <div class="corner">小節</div>
+      <div class="rulerclip"><div id="ruler"></div></div>
+    </div>
+    <div class="rollbody">
+      <div class="keysclip" id="keysClip"><div id="keys"></div></div>
+      <div id="rollScroll">
+        <div id="grid">
+          <div id="notesLayer"></div>
+          <svg id="pitchLayer" aria-hidden="true"></svg>
+          <div id="playhead"></div>
+        </div>
+      </div>
+    </div>
+    <div class="rollstatus" id="notesSum">音符がまだありません。空いているところをタップすると音符が置けます。</div>
+    <div class="warn" id="missingWarn"></div>
+  </section>
+
+  <div class="panels">
+    <section class="card" aria-label="単独音音源の読み込み">
+      <h2>単独音音源</h2>
+      <p class="hint">単独音wav + oto.ini のzip（連続音は未対応）。基準音程は自動検出します。</p>
+      <label class="filebtn" id="bankBtn" for="bankFile">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+        <span id="bankBtnText">単独音音源zipを選ぶ</span>
+      </label>
+      <!-- accept は付けないこと: iOSは .ust のような未知の拡張子を指定すると
+           ファイル選択でグレーアウトして選べなくなる -->
+      <input type="file" id="bankFile" />
+      <div class="status" id="bankStatus">まだ読み込んでいません。「あ.wav」形式の単独音音源のみ対応です。連続音（VCV）音源には対応していません。</div>
+      <button class="subbtn" id="synthBtn" type="button" aria-pressed="false">音源なしで仮の音（シンセ）で再生する</button>
+      <div class="setrow">
+        <div class="label"><div class="t">基準音程</div><div class="d" id="baseInfo">音源を読み込むと自動検出します。</div></div>
+        <div class="stepper">
+          <button type="button" id="baseDown" aria-label="基準音程を下げる">−</button>
+          <span class="val" id="baseVal">A#3（58）</span>
+          <button type="button" id="baseUp" aria-label="基準音程を上げる">＋</button>
+        </div>
+      </div>
+      <button class="subbtn" id="applyDetectedBtn" type="button" style="display:none">自動検出に合わせる</button>
+      <details>
+        <summary>音源の微調整・単音テスト</summary>
+        <p class="hint" id="tuningTarget">音源を読み込むと、その音源専用の設定として保存されます。</p>
+        <div class="setrow">
+          <div class="label"><div class="t">音程の微調整</div><div class="d">全体のピッチをセント単位でずらします。</div></div>
+          <div class="sliderwrap">
+            <input type="range" id="cents" min="-100" max="100" step="5" value="0" aria-label="音程の微調整（セント）" />
+            <span class="val" id="centsVal">±0¢</span>
+          </div>
+        </div>
+        <div class="setrow">
+          <div class="label"><div class="t">開始位置オフセット</div><div class="d">音の頭が途切れるときはマイナス側へ。</div></div>
+          <div class="sliderwrap">
+            <input type="range" id="startOffset" min="-200" max="200" step="5" value="0" aria-label="開始位置オフセット（ミリ秒）" />
+            <span class="val" id="startOffsetVal">±0ms</span>
+          </div>
+        </div>
+        <div class="setrow">
+          <div class="label"><div class="t">先行発声の倍率</div><div class="d">子音が遅れて聞こえるときは大きく。</div></div>
+          <div class="sliderwrap">
+            <input type="range" id="preScale" min="0" max="200" step="5" value="100" aria-label="先行発声の倍率（パーセント）" />
+            <span class="val" id="preScaleVal">100%</span>
+          </div>
+        </div>
+        <div class="setrow">
+          <div class="label"><div class="t">立ち上がり</div><div class="d">クリック音が気になるときは大きく。</div></div>
+          <div class="sliderwrap">
+            <input type="range" id="attackMs" min="0" max="50" step="1" value="5" aria-label="立ち上がり（ミリ秒）" />
+            <span class="val" id="attackVal">5ms</span>
+          </div>
+        </div>
+        <div class="setrow">
+          <div class="label"><div class="t">単音テスト</div><div class="d">選んだ音を基準音程で鳴らします。</div></div>
+          <div class="sliderwrap">
+            <select class="textin" id="testLyric" aria-label="テストする音" disabled><option value="">音源を読み込むと選べます</option></select>
+          </div>
+        </div>
+        <div class="btnrow">
+          <button class="subbtn" id="testBtn" type="button" disabled>テスト再生</button>
+          <button class="subbtn" id="tuningReset" type="button">微調整をリセット</button>
+        </div>
+      </details>
+    </section>
+
+    <section class="card" aria-label="歌詞入力">
+      <h2>歌詞</h2>
+      <p class="hint">音符を選んで歌詞（ひらがな1音）を入力。まとめて打って順に割り当てることもできます。</p>
+      <div class="lyricrow">
+        <button class="tbtn" id="prevNoteBtn" type="button" aria-label="前の音符">←</button>
+        <input class="textin" id="lyricInput" type="text" placeholder="あ" aria-label="選択中の音符の歌詞" autocomplete="off" />
+        <button class="tbtn" id="nextNoteBtn" type="button" aria-label="次の音符">→</button>
+      </div>
+      <div class="status" id="selInfo">音符を選ぶとここに表示されます。</div>
+      <div class="setrow">
+        <div class="label"><div class="t">歌詞をまとめて割り当て</div>
+          <div class="d">「きらきらひかる」のように打つと、音符の順に1音ずつ入ります。空白や改行は区切りになります。</div></div>
+      </div>
+      <textarea class="textin" id="batchLyric" placeholder="きらきらひかる おそらのほしよ" aria-label="まとめて割り当てる歌詞"></textarea>
+      <button class="subbtn" id="batchBtn" type="button">先頭の音符から順に割り当てる</button>
+      <details>
+        <summary>打ち込み方</summary>
+        <ul class="howto">
+          <li><b>移動モード</b>：空きをタップで音符を置く。音符をドラッグで移動、右端をドラッグで長さ変更。画面のスクロールもこのモードで。</li>
+          <li><b>描くモード</b>：なぞって音符を描く（横ドラッグで長さ、縦で音程）。</li>
+          <li><b>消すモード</b>：音符をタップで削除。ダブルタップでも消えます。</li>
+          <li>鍵盤をタップするとその音程を試聴できます。ピンチで拡大・縮小もできます。</li>
+          <li>音符は1列（単旋律）です。重ねて置くと前の音符が短くなります。</li>
+          <li><b>調声</b>：音符を選んで「調声」カードでしゃくり・フォール・ビブラートを付けられます。ピアノロール上の曲線がピッチの動きです。</li>
+        </ul>
+      </details>
+    </section>
+
+    <section class="card" aria-label="調声（ピッチ・ビブラート）">
+      <h2>調声（ピッチ・ビブラート）</h2>
+      <p class="hint">選んだ音符に、しゃくり・フォール・ビブラートを付けます。再生・wav書き出し・UST書き出しに反映されます。ピアノロール上の曲線がピッチの動きです。</p>
+      <div class="seg pitchpresets" role="group" aria-label="調声プリセット">
+        <button type="button" data-pitch-preset="none">なし</button>
+        <button type="button" data-pitch-preset="weak">弱</button>
+        <button type="button" data-pitch-preset="mid">中</button>
+        <button type="button" data-pitch-preset="strong">強</button>
+      </div>
+      <div class="status" id="pitchSelInfo">音符を選ぶと調声できます。</div>
+      <svg id="pitchPreview" viewBox="0 0 320 72" preserveAspectRatio="none" aria-hidden="true"></svg>
+      <div class="pitchrow"><label for="pScoop">しゃくり（開始）</label>
+        <input type="range" id="pScoop" min="-300" max="200" step="10" value="0" aria-label="しゃくり（開始ピッチのずれ、セント）" />
+        <span class="val" id="pScoopVal">±0¢</span></div>
+      <div class="pitchrow"><label for="pScoopMs">しゃくりの長さ</label>
+        <input type="range" id="pScoopMs" min="40" max="400" step="10" value="140" aria-label="しゃくりの長さ（ミリ秒）" />
+        <span class="val" id="pScoopMsVal">140ms</span></div>
+      <div class="pitchrow"><label for="pFall">フォール（末尾）</label>
+        <input type="range" id="pFall" min="-300" max="200" step="10" value="0" aria-label="フォール（終わりのピッチのずれ、セント）" />
+        <span class="val" id="pFallVal">±0¢</span></div>
+      <div class="pitchrow"><label for="pFallMs">フォールの長さ</label>
+        <input type="range" id="pFallMs" min="40" max="400" step="10" value="160" aria-label="フォールの長さ（ミリ秒）" />
+        <span class="val" id="pFallMsVal">160ms</span></div>
+      <div class="pitchrow"><label for="pVibDepth">ビブラートの深さ</label>
+        <input type="range" id="pVibDepth" min="0" max="120" step="5" value="0" aria-label="ビブラートの深さ（セント）" />
+        <span class="val" id="pVibDepthVal">0¢</span></div>
+      <div class="pitchrow"><label for="pVibRate">ビブラートの速さ</label>
+        <input type="range" id="pVibRate" min="3" max="8" step="0.1" value="5.5" aria-label="ビブラートの速さ（ヘルツ）" />
+        <span class="val" id="pVibRateVal">5.5Hz</span></div>
+      <div class="pitchrow"><label for="pVibStart">ビブラート開始位置</label>
+        <input type="range" id="pVibStart" min="0" max="90" step="5" value="45" aria-label="ビブラート開始位置（音符の長さに対するパーセント）" />
+        <span class="val" id="pVibStartVal">45%から</span></div>
+      <div class="btnrow">
+        <button class="subbtn" id="pitchPreviewBtn" type="button">選択中の音符を試聴</button>
+        <button class="subbtn" id="pitchApplyAllBtn" type="button">全音符に同じ調声</button>
+        <button class="subbtn" id="pitchResetBtn" type="button">この音符の調声を消す</button>
+      </div>
+      <p class="pitchsub">全体の既定ビブラート</p>
+      <p class="hint">ビブラートを個別に設定していない音符にかかります（長めの音符だけ）。深さを0にすると無効です。</p>
+      <div class="pitchrow"><label for="dVibDepth">既定の深さ</label>
+        <input type="range" id="dVibDepth" min="0" max="80" step="5" value="0" aria-label="全体の既定ビブラートの深さ（セント）" />
+        <span class="val" id="dVibDepthVal">0¢</span></div>
+      <div class="pitchrow"><label for="dVibRate">既定の速さ</label>
+        <input type="range" id="dVibRate" min="3" max="8" step="0.1" value="5.5" aria-label="全体の既定ビブラートの速さ（ヘルツ）" />
+        <span class="val" id="dVibRateVal">5.5Hz</span></div>
+      <div class="pitchrow"><label for="dVibStart">既定の開始位置</label>
+        <input type="range" id="dVibStart" min="0" max="90" step="5" value="45" aria-label="全体の既定ビブラート開始位置（パーセント）" />
+        <span class="val" id="dVibStartVal">45%から</span></div>
+    </section>
+
+    <section class="card" aria-label="ファイル">
+      <h2>ファイル</h2>
+      <p class="hint">曲名、USTの読み込み・書き出し、wav書き出し、プロジェクトの保存。</p>
+      <input class="textin" id="titleInput" type="text" placeholder="曲名" aria-label="曲名" autocomplete="off" />
+      <div class="btnrow">
+        <label class="filebtn" id="ustBtn" for="ustFile" style="flex:1 1 160px">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>
+          <span id="ustBtnText">USTを読み込む</span>
+        </label>
+        <input type="file" id="ustFile" />
+        <button class="subbtn" id="demoBtn" type="button">お試し（きらきら星）</button>
+      </div>
+      <div class="status" id="ustStatus">USTを読み込むとピアノロールに表示されます。歌詞は単独音表記（「か」など）のUSTを使ってね。Shift_JIS / UTF-8 どちらでも読めます。</div>
+      <div class="btnrow">
+        <button class="subbtn" id="ustExportBtn" type="button">USTに書き出す</button>
+        <button class="subbtn" id="newBtn" type="button">新規（全消し）</button>
+      </div>
+      <a class="savelink" id="ustSaveLink" href="#" download="song.ust">書き出したUSTを保存する</a>
+      <div style="height:10px"></div>
+      <button class="exportbtn" id="exportBtn" type="button">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+        <span id="exportText">wavに書き出して保存</span>
+      </button>
+      <a class="savelink" id="saveLink" href="#" download="utau.wav">書き出したwavを保存する</a>
+      <details>
+        <summary>プロジェクトの保存・読み込み</summary>
+        <p class="hint">編集内容はこの端末のブラウザに自動保存されます。ファイルとして持ち出すこともできます。</p>
+        <div class="btnrow">
+          <button class="subbtn" id="projSaveBtn" type="button">今すぐ保存</button>
+          <button class="subbtn" id="projLoadBtn" type="button">保存した曲を開く</button>
+          <button class="subbtn" id="projClearBtn" type="button">保存を消す</button>
+        </div>
+        <div class="btnrow">
+          <button class="subbtn" id="jsonExportBtn" type="button">プロジェクトをファイルに書き出す</button>
+          <label class="subbtn" for="jsonFile" style="display:flex;align-items:center;justify-content:center;text-align:center;cursor:pointer">プロジェクトファイルを開く</label>
+          <input type="file" id="jsonFile" />
+        </div>
+        <a class="savelink" id="jsonSaveLink" href="#" download="project.json">書き出したプロジェクトを保存する</a>
+        <div class="status" id="projStatus"></div>
+      </details>
+    </section>
+
+    <section class="card" aria-label="再生設定">
+      <h2>再生設定</h2>
+      <p class="hint">音量・移調・母音ループなどの調整。</p>
+      <div class="setrow">
+        <div class="label"><div class="t">音量</div></div>
+        <div class="sliderwrap">
+          <input type="range" id="volume" min="0" max="100" step="1" value="80" aria-label="音量" />
+          <span class="val" id="volumeVal">80%</span>
+        </div>
+      </div>
+      <div class="setrow">
+        <div class="label"><div class="t">移調</div><div class="d">半音単位で全体を上下します（書き出しにも反映）。</div></div>
+        <div class="stepper">
+          <button type="button" id="trDown" aria-label="移調を下げる">−</button>
+          <span class="val" id="trVal">±0</span>
+          <button type="button" id="trUp" aria-label="移調を上げる">＋</button>
+        </div>
+      </div>
+      <div class="btnrow">
+        <button class="subbtn" id="loopBtn" type="button" aria-pressed="true">母音ループ：オン</button>
+        <button class="subbtn" id="normBtn" type="button" aria-pressed="true">音量そろえ：オン</button>
+      </div>
+      <ul class="howto">
+        <li>長い音符は母音部分をループして伸ばします。</li>
+        <li>サンプルごとのピッチのばらつきは自動で補正します。</li>
+        <li>GarageBandなどと合わせるときは、wavに書き出して取り込んでね。</li>
+      </ul>
+    </section>
+  </div>
+
+  <div id="chips" class="hidden" aria-hidden="true"></div>
+  <footer>
+    <div class="stars">✦ ✦ ✦</div>
+    <div>スマホUTAUピアノロール（単独音のみ対応・連続音非対応）／作成：Alcyone（ミュセラ・アルキオネ）</div>
+    <div>無料・ブラウザだけで動作（実行時にAI不要）。音源の利用規約は各音源の配布元のものに従ってね。</div>
+  </footer>
+</main>
+<script>
+(function(){
+"use strict";
+
+/* ---------- state ---------- */
+var bank = null;        // {name, entries:[], aliasMap:Map, wavCount}
+var useSynth = false;
+var ust = null;         // {name, projectName, tempo, notes:[{lyric,noteNum,length,tempo,start,dur,...}], total}
+var settings = { baseNote:58, cents:0, transpose:0, tempoMul:1, volume:0.8, loop:true, normalize:true };
+/* Per-bank tuning. GUARD_MS: always start this far before the oto offset
+   (shifting playback earlier by the same amount, so the vowel still lands
+   on the beat) so an oto.ini that slightly eats the consonant does not
+   clip the attack. */
+var GUARD_MS = 40;
+var TUNING_DEFAULTS = { startOffsetMs:0, preScale:100, attackMs:5 };
+var tuning = { startOffsetMs:0, preScale:100, attackMs:5 };
+var testSource = null;
+var lastBankName = null;
+var lastDetected = null;             // detectBasePitch result for the loaded bank
+var manualBaseSetBeforeLoad = false; // user set base/cents before loading any bank
+
+var actx = null, master = null;
+var mode = "idle";      // idle | playing | paused
+var sources = [];
+var startCtxTime = 0, startOffset = 0;   // position (scaled sec) at startCtxTime
+var rafId = null, curIndex = -1, seekDragging = false;
+var exportUrl = null;
+
+var $ = function(id){ return document.getElementById(id); };
+var els = {
+  bankFile:$("bankFile"), ustFile:$("ustFile"),
+  bankBtn:$("bankBtn"), ustBtn:$("ustBtn"),
+  bankBtnText:$("bankBtnText"), ustBtnText:$("ustBtnText"),
+  bankStatus:$("bankStatus"), ustStatus:$("ustStatus"),
+  synthBtn:$("synthBtn"), demoBtn:$("demoBtn"),
+  nowLyric:$("nowLyric"), nowNote:$("nowNote"), nowPos:$("nowPos"),
+  seek:$("seek"), timeCur:$("timeCur"), timeTotal:$("timeTotal"),
+  playBtn:$("playBtn"), playIcon:$("playIcon"), pauseIcon:$("pauseIcon"),
+  stopBtn:$("stopBtn"), rewindBtn:$("rewindBtn"),
+  exportBtn:$("exportBtn"), exportText:$("exportText"), saveLink:$("saveLink"),
+  msg:$("msg"), chips:$("chips"), notesSum:$("notesSum"), missingWarn:$("missingWarn"),
+  tuningTarget:$("tuningTarget"), testLyric:$("testLyric"), testBtn:$("testBtn"),
+  tuningReset:$("tuningReset")
+};
+
+function setMsg(text, isErr){
+  els.msg.textContent = text || "";
+  els.msg.className = "msg" + (isErr ? " err" : "");
+}
+function esc(s){
+  return String(s).replace(/[&<>"']/g, function(c){
+    return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];
+  });
+}
+var NOTE_NAMES = ["C","C#","D","D#","E","F","F#","G","G#","A","A#","B"];
+function noteName(n){
+  n = Math.round(n);
+  return NOTE_NAMES[((n % 12) + 12) % 12] + (Math.floor(n / 12) - 1);
+}
+function fmtTime(sec){
+  if (!isFinite(sec) || sec < 0) sec = 0;
+  var m = Math.floor(sec / 60), s = Math.floor(sec % 60);
+  return m + ":" + (s < 10 ? "0" : "") + s;
+}
+function clamp(v, lo, hi){ return Math.min(hi, Math.max(lo, v)); }
+
+/* ---------- text decoding ---------- */
+function decodeSmart(buf){
+  try { return new TextDecoder("utf-8", {fatal:true}).decode(buf); }
+  catch(e){ return new TextDecoder("shift_jis").decode(buf); }
+}
+function decodeZipName(bytes){
+  try { return new TextDecoder("utf-8", {fatal:true}).decode(bytes); }
+  catch(e){ return new TextDecoder("shift_jis").decode(bytes); }
+}
+/* The file inputs carry no accept attribute (iOS greys out unknown
+   extensions like .ust), so the format is sniffed from the content and
+   a wrong pick gets a specific message instead of silence. */
+function looksLikeZip(buf){
+  var b = new Uint8Array(buf);
+  return b.length > 4 && b[0] === 0x50 && b[1] === 0x4B;   // "PK"
+}
+function looksLikeUst(text){
+  return /\[#SETTING\]|\[#VERSION\]|\[#\d{4}\]/.test(text.slice(0, 8192));
+}
+
+/*ZIP-START*/
+/* Minimal ZIP reader (stored + deflate) so the page needs no external library. */
+var INFLATE_LEN_BASE = [3,4,5,6,7,8,9,10,11,13,15,17,19,23,27,31,35,43,51,59,67,83,99,115,131,163,195,227,258];
+var INFLATE_LEN_EXTRA = [0,0,0,0,0,0,0,0,1,1,1,1,2,2,2,2,3,3,3,3,4,4,4,4,5,5,5,5,0];
+var INFLATE_DIST_BASE = [1,2,3,4,5,7,9,13,17,25,33,49,65,97,129,193,257,385,513,769,1025,1537,2049,3073,4097,6145,8193,12289,16385,24577];
+var INFLATE_DIST_EXTRA = [0,0,0,0,1,1,2,2,3,3,4,4,5,5,6,6,7,7,8,8,9,9,10,10,11,11,12,12,13,13];
+function inflateRaw(input, expectedSize){
+  var pos = 0, bitBuf = 0, bitCnt = 0;
+  function getBits(n){
+    while (bitCnt < n){
+      bitBuf |= (pos < input.length ? input[pos++] : 0) << bitCnt;
+      bitCnt += 8;
+    }
+    var v = bitBuf & ((1 << n) - 1);
+    bitBuf >>>= n; bitCnt -= n;
+    return v;
+  }
+  function buildHuffman(lengths){
+    var counts = new Array(16).fill(0);
+    lengths.forEach(function(l){ counts[l]++; });
+    counts[0] = 0;
+    var offsets = new Array(16).fill(0);
+    for (var i = 1; i < 16; i++) offsets[i] = offsets[i - 1] + counts[i - 1];
+    var symbols = new Array(lengths.length);
+    lengths.forEach(function(l, sym){ if (l) symbols[offsets[l]++] = sym; });
+    return { counts: counts, symbols: symbols };
+  }
+  function decodeSym(h){
+    var code = 0, first = 0, index = 0;
+    for (var len = 1; len <= 15; len++){
+      code |= getBits(1);
+      var count = h.counts[len];
+      if (code - first < count) return h.symbols[index + (code - first)];
+      index += count;
+      first = (first + count) << 1;
+      code <<= 1;
+    }
+    throw new Error("zipの解凍に失敗しました（壊れたdeflateデータ）。");
+  }
+  var out = new Uint8Array(expectedSize > 0 ? expectedSize : 65536);
+  var outLen = 0;
+  function ensure(extra){
+    if (outLen + extra <= out.length) return;
+    var next = new Uint8Array(Math.max(out.length * 2, outLen + extra));
+    next.set(out.subarray(0, outLen));
+    out = next;
+  }
+  var done = false;
+  while (!done){
+    done = getBits(1) === 1;
+    var type = getBits(2);
+    if (type === 0){
+      bitBuf = 0; bitCnt = 0;   // align to byte boundary
+      var len = input[pos] | (input[pos + 1] << 8);
+      pos += 4;                  // LEN + NLEN
+      ensure(len);
+      out.set(input.subarray(pos, pos + len), outLen);
+      outLen += len; pos += len;
+    } else {
+      var litH, distH;
+      if (type === 1){
+        var litLen = [], distLen = [], i;
+        for (i = 0; i < 288; i++) litLen.push(i < 144 ? 8 : i < 256 ? 9 : i < 280 ? 7 : 8);
+        for (i = 0; i < 32; i++) distLen.push(5);
+        litH = buildHuffman(litLen); distH = buildHuffman(distLen);
+      } else if (type === 2){
+        var hlit = getBits(5) + 257, hdist = getBits(5) + 1, hclen = getBits(4) + 4;
+        var order = [16,17,18,0,8,7,9,6,10,5,11,4,12,3,13,2,14,1,15];
+        var codeLen = new Array(19).fill(0);
+        for (var j = 0; j < hclen; j++) codeLen[order[j]] = getBits(3);
+        var codeH = buildHuffman(codeLen);
+        var lengths = [];
+        while (lengths.length < hlit + hdist){
+          var sym = decodeSym(codeH);
+          if (sym < 16){ lengths.push(sym); }
+          else if (sym === 16){
+            var prev = lengths[lengths.length - 1], rep = 3 + getBits(2);
+            for (var r = 0; r < rep; r++) lengths.push(prev);
+          } else if (sym === 17){
+            var rep17 = 3 + getBits(3);
+            for (var r2 = 0; r2 < rep17; r2++) lengths.push(0);
+          } else {
+            var rep18 = 11 + getBits(7);
+            for (var r3 = 0; r3 < rep18; r3++) lengths.push(0);
+          }
+        }
+        litH = buildHuffman(lengths.slice(0, hlit));
+        distH = buildHuffman(lengths.slice(hlit, hlit + hdist));
+      } else {
+        throw new Error("zipの解凍に失敗しました（不正なブロック形式）。");
+      }
+      for (;;){
+        var s = decodeSym(litH);
+        if (s < 256){
+          ensure(1);
+          out[outLen++] = s;
+        } else if (s === 256){
+          break;
+        } else {
+          var li = s - 257;
+          var length = INFLATE_LEN_BASE[li] + getBits(INFLATE_LEN_EXTRA[li]);
+          var ds = decodeSym(distH);
+          var dist = INFLATE_DIST_BASE[ds] + getBits(INFLATE_DIST_EXTRA[ds]);
+          ensure(length);
+          var from = outLen - dist;
+          if (from < 0) throw new Error("zipの解凍に失敗しました（壊れた参照）。");
+          for (var k = 0; k < length; k++) out[outLen++] = out[from + k];
+        }
+      }
+    }
+  }
+  return out.subarray(0, outLen);
+}
+async function parseZip(arrayBuffer, onProgress){
+  var bytes = new Uint8Array(arrayBuffer);
+  var view = new DataView(arrayBuffer);
+  var eocd = -1;
+  var scanFrom = Math.max(0, bytes.length - 65557);
+  for (var i = bytes.length - 22; i >= scanFrom; i--){
+    if (view.getUint32(i, true) === 0x06054b50){ eocd = i; break; }
+  }
+  if (eocd < 0) throw new Error("zipファイルとして読めませんでした（壊れているか、zip形式ではないかもしれません）。");
+  var total = view.getUint16(eocd + 10, true);
+  var cdOffset = view.getUint32(eocd + 16, true);
+  var files = {};
+  var p = cdOffset, doneCount = 0;
+  for (var n = 0; n < total; n++){
+    if (view.getUint32(p, true) !== 0x02014b50) break;
+    var flags = view.getUint16(p + 8, true);
+    var method = view.getUint16(p + 10, true);
+    var compSize = view.getUint32(p + 20, true);
+    var uncompSize = view.getUint32(p + 24, true);
+    var nameLen = view.getUint16(p + 28, true);
+    var extraLen = view.getUint16(p + 30, true);
+    var commentLen = view.getUint16(p + 32, true);
+    var localOffset = view.getUint32(p + 42, true);
+    var nameBytes = bytes.subarray(p + 46, p + 46 + nameLen);
+    // ZIP64 extra field when sizes/offsets overflow 32 bits
+    if (compSize === 0xFFFFFFFF || uncompSize === 0xFFFFFFFF || localOffset === 0xFFFFFFFF){
+      var ex = p + 46 + nameLen, exEnd = ex + extraLen;
+      while (ex + 4 <= exEnd){
+        var tag = view.getUint16(ex, true), sz = view.getUint16(ex + 2, true);
+        if (tag === 0x0001){
+          var q = ex + 4;
+          if (uncompSize === 0xFFFFFFFF){ uncompSize = Number(view.getBigUint64(q, true)); q += 8; }
+          if (compSize === 0xFFFFFFFF){ compSize = Number(view.getBigUint64(q, true)); q += 8; }
+          if (localOffset === 0xFFFFFFFF){ localOffset = Number(view.getBigUint64(q, true)); }
+          break;
+        }
+        ex += 4 + sz;
+      }
+    }
+    p += 46 + nameLen + extraLen + commentLen;
+    var name = (flags & 0x800)
+      ? new TextDecoder("utf-8").decode(nameBytes)
+      : decodeZipName(nameBytes);
+    name = name.replace(/\\/g, "/");
+    if (!name || name.endsWith("/")) continue;
+    if (view.getUint32(localOffset, true) !== 0x04034b50) continue;
+    var lNameLen = view.getUint16(localOffset + 26, true);
+    var lExtraLen = view.getUint16(localOffset + 28, true);
+    var dataStart = localOffset + 30 + lNameLen + lExtraLen;
+    var comp = bytes.subarray(dataStart, dataStart + compSize);
+    if (method === 0){
+      files[name] = comp.slice();
+    } else if (method === 8){
+      files[name] = inflateRaw(comp, uncompSize).slice();
+    } else {
+      throw new Error("このzipの圧縮方式（method " + method + "）には対応していません。普通のzipで作り直してね。");
+    }
+    doneCount++;
+    if (onProgress && doneCount % 8 === 0){
+      onProgress(doneCount, total);
+      await new Promise(function(r){ setTimeout(r, 0); });
+    }
+  }
+  if (!Object.keys(files).length) throw new Error("zipの中にファイルが見つかりませんでした。");
+  return files;
+}
+/*ZIP-END*/
+
+/* ---------- audio context ---------- */
+/* Master chain: volume -> gentle compressor -> soft-clipping ceiling.
+   The compressor used to run with the Web Audio defaults (knee 30dB,
+   attack 3ms) at threshold -14 / ratio 6: a 3ms attack modulates the
+   gain inside a single pitch period (2.5-4ms for a singing voice),
+   which is audible as distortion/pumping, and nothing stopped
+   overlapping notes (crossfades, Intensity up to 1.6, volume 100)
+   from hard-clipping at the destination. Now the compressor only
+   evens out level (10ms attack, ratio 3), and a WaveShaper ceiling
+   that is exactly linear up to 0.75 and asymptotes near 0.93 catches
+   the rare summed peak softly instead. Normal playback peaks around
+   0.3-0.45, well inside the linear region. The same chain feeds the
+   wav export so both sound alike. Returns the input gain node. */
+function makeMasterChain(ctx){
+  var comp = ctx.createDynamicsCompressor();
+  comp.threshold.value = -16; comp.knee.value = 18; comp.ratio.value = 3;
+  comp.attack.value = 0.01; comp.release.value = 0.24;
+  var shaper = ctx.createWaveShaper();
+  var curve = new Float32Array(1024);
+  for (var i = 0; i < curve.length; i++){
+    var x = i / (curve.length - 1) * 2 - 1;
+    var a = Math.abs(x);
+    var y = a <= 0.75 ? a : 0.75 + 0.23 * Math.tanh((a - 0.75) / 0.23);
+    curve[i] = x < 0 ? -y : y;
+  }
+  shaper.curve = curve;
+  shaper.oversample = "2x";
+  comp.connect(shaper);
+  shaper.connect(ctx.destination);
+  var input = ctx.createGain();
+  input.gain.value = settings.volume;
+  input.connect(comp);
+  return input;
+}
+function ensureCtx(){
+  if (!actx){
+    var AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) throw new Error("このブラウザはWeb Audioに対応していません。");
+    actx = new AC();
+    master = makeMasterChain(actx);
+  }
+  return actx;
+}
+
+/* ---------- voicebank ---------- */
+function parseOto(text){
+  var rows = [];
+  text.split(/\r\n|\r|\n/).forEach(function(line){
+    if (!line.trim()) return;
+    var eq = line.indexOf("=");
+    if (eq < 0) return;
+    var file = line.slice(0, eq).trim();
+    var f = line.slice(eq + 1).split(",");
+    function num(i, d){ var v = parseFloat(f[i]); return isFinite(v) ? v : d; }
+    rows.push({
+      file: file,
+      alias: (f[0] || "").trim(),
+      offset: num(1, 0), consonant: num(2, 0), cutoff: num(3, 0),
+      pre: num(4, 0), overlap: num(5, 0)
+    });
+  });
+  return rows;
+}
+function baseName(path){
+  var p = path.split(/[\\/]/).pop();
+  return p.replace(/\.[^.]+$/, "");
+}
+function computeNorm(buffer, offsetMs, cutoffMs){
+  var sr = buffer.sampleRate;
+  var start = clamp(Math.floor(offsetMs / 1000 * sr), 0, buffer.length - 1);
+  var endSec = cutoffMs > 0 ? buffer.duration - cutoffMs / 1000
+             : cutoffMs < 0 ? offsetMs / 1000 + (-cutoffMs) / 1000
+             : buffer.duration;
+  var end = clamp(Math.floor(endSec * sr), start + 1, buffer.length);
+  var ch = buffer.getChannelData(0);
+  var sum = 0, count = 0, step = Math.max(1, Math.floor((end - start) / 4000));
+  for (var i = start; i < end; i += step){ sum += ch[i] * ch[i]; count++; }
+  var rms = count ? Math.sqrt(sum / count) : 0;
+  if (rms < 0.001) return 1;
+  /* Peak-aware cap: RMS alone can demand a large boost for a quiet but
+     peaky sample (peak 1.0, RMS 0.05 -> x2.2), which then hard-clips
+     even before overlapping notes sum. Never boost a sample's own peak
+     past 0.9; the note gain and master headroom do the rest. (Teto
+     tandoku itself is peak ~0.5 / RMS ~0.19, so this cap does not
+     change its level -- it guards other banks.) */
+  var peak = 0;
+  for (var c = 0; c < buffer.numberOfChannels; c++){
+    var data = buffer.getChannelData(c);
+    for (var j = start; j < end; j++){
+      var a = Math.abs(data[j]);
+      if (a > peak) peak = a;
+    }
+  }
+  var gain = clamp(0.16 / rms, 0.4, 2.2);
+  if (peak > 0) gain = Math.min(gain, 0.9 / peak);
+  return gain;
+}
+
+/* ---------- base pitch auto-detection ----------
+   The base pitch used to stay at whatever the previous bank used (the
+   initial value A#3 is proto Alcyone's), so a bank recorded at a very
+   different pitch (e.g. Kasane Teto tandoku, ~308Hz = D#4) sang about
+   6 semitones off. On load we now estimate the fundamental frequency
+   of several samples from the stable central part of the vowel, take
+   the median with outliers removed, and set the base pitch from it.
+   A saved per-bank profile still wins (see applyBankProfile), and the
+   stepper / cents slider remain available for manual correction. */
+/*PITCH-START*/
+function medianOf(values){
+  if (!values.length) return null;
+  var s = values.slice().sort(function(a, b){ return a - b; });
+  var mid = Math.floor(s.length / 2);
+  return s.length % 2 ? s[mid] : (s[mid - 1] + s[mid]) / 2;
+}
+/* Fundamental frequency of one window by a YIN-style difference
+   function (autocorrelation based, cumulative-mean normalized, which
+   resists octave errors better than a plain autocorrelation peak).
+   The window is low-passed and decimated to ~16kHz first: plenty for
+   F0 and fast enough to run over several samples on a phone. Returns
+   Hz or null when the window is silent or not clearly periodic.
+
+   The low-pass (4th-order Butterworth, 1kHz) is load-bearing, not a
+   nicety: on i-vowels the strong high harmonics make the difference
+   function dip below threshold about a semitone sharp of the true
+   period. Kasane Teto's き (true ~312Hz) estimated as ~331Hz whenever
+   the AudioContext ran at 48kHz (iPhone), so per-sample correction
+   shifted it a semitone flat and the first き・ら・き of the demo
+   sounded distorted; at 44.1kHz the decimation happened to attenuate
+   the harmonics enough to hide it. Keeping only the fundamental and
+   its first harmonics makes the estimate sample-rate independent. */
+function estimateF0(data, sampleRate, startSec, endSec){
+  var start = clamp(Math.floor(startSec * sampleRate), 0, data.length);
+  var end = clamp(Math.floor(endSec * sampleRate), 0, data.length);
+  if (end - start < sampleRate * 0.04) return null;
+  /* Filter from a little before the window so the biquad transient
+     settles before the analysed part. */
+  var warm = Math.min(start, Math.floor(sampleRate * 0.03));
+  var seg = new Float32Array(end - start + warm);
+  var i, j;
+  for (i = 0; i < seg.length; i++) seg[i] = data[start - warm + i];
+  var rawEnergy = 0;
+  for (i = warm; i < seg.length; i++) rawEnergy += seg[i] * seg[i];
+  if (Math.sqrt(rawEnergy / Math.max(1, seg.length - warm)) < 0.004) return null;
+  var cutoff = Math.min(1000, sampleRate * 0.4);
+  var w0 = 2 * Math.PI * cutoff / sampleRate;
+  var cosW = Math.cos(w0), sinW = Math.sin(w0);
+  [0.54119610, 1.30656297].forEach(function(q){   // Butterworth stage Qs
+    var alpha = sinW / (2 * q);
+    var b0 = (1 - cosW) / 2, b1 = 1 - cosW, b2 = (1 - cosW) / 2;
+    var a0 = 1 + alpha, a1 = -2 * cosW, a2 = 1 - alpha;
+    var x1 = 0, x2 = 0, y1 = 0, y2 = 0;
+    for (var k = 0; k < seg.length; k++){
+      var x0 = seg[k];
+      var y0 = (b0 * x0 + b1 * x1 + b2 * x2 - a1 * y1 - a2 * y2) / a0;
+      x2 = x1; x1 = x0; y2 = y1; y1 = y0;
+      seg[k] = y0;
+    }
+  });
+  var factor = Math.max(1, Math.round(sampleRate / 16000));
+  var n = Math.floor((end - start) / factor);
+  if (n < 256) return null;
+  var x = new Float32Array(n), mean = 0;
+  for (i = 0; i < n; i++){
+    var sum = 0, base = warm + i * factor;
+    for (j = 0; j < factor; j++) sum += seg[base + j];
+    x[i] = sum / factor;
+    mean += x[i];
+  }
+  mean /= n;
+  var energy = 0;
+  for (i = 0; i < n; i++){ x[i] -= mean; energy += x[i] * x[i]; }
+  if (Math.sqrt(energy / n) < 0.0015) return null;   // no fundamental energy
+  var sr = sampleRate / factor;
+  var minLag = Math.max(2, Math.floor(sr / 600));
+  var maxLag = Math.min(n - 2, Math.ceil(sr / 65));
+  if (maxLag <= minLag + 2) return null;
+  var prefix = new Float64Array(n + 1);
+  for (i = 0; i < n; i++) prefix[i + 1] = prefix[i] + x[i] * x[i];
+  var diff = new Float64Array(maxLag + 2);
+  for (var lag = 1; lag <= maxLag + 1; lag++){
+    var m = n - lag, corr = 0;
+    for (j = 0; j < m; j++) corr += x[j] * x[j + lag];
+    var d = prefix[m] + (prefix[n] - prefix[lag]) - 2 * corr;
+    diff[lag] = d > 0 ? d : 0;
+  }
+  var cmnd = new Float64Array(maxLag + 2);
+  cmnd[0] = 1;
+  var running = 0;
+  for (lag = 1; lag <= maxLag + 1; lag++){
+    running += diff[lag];
+    cmnd[lag] = running > 0 ? diff[lag] * lag / running : 1;
+  }
+  /* Threshold 0.10, not the textbook 0.15: on i-vowels (い・き・ち…)
+     the normalized difference dips below 0.15 about a semitone sharp
+     of the true period, which biased those samples sharp. At 0.10 the
+     estimator matched the bank's own .frq analysis within 0.15
+     semitones on every one of 142 checked samples. */
+  var tau = -1;
+  for (lag = minLag; lag <= maxLag; lag++){
+    if (cmnd[lag] < 0.10){
+      while (lag + 1 <= maxLag && cmnd[lag + 1] < cmnd[lag]) lag++;
+      tau = lag;
+      break;
+    }
+  }
+  if (tau < 0){
+    /* No lag crossed the threshold: accept the best one only if it is
+       still fairly periodic, preferring the smallest lag near the best
+       value so a multiple of the true period (octave down) is avoided. */
+    var best = Infinity;
+    for (lag = minLag; lag <= maxLag; lag++) if (cmnd[lag] < best) best = cmnd[lag];
+    if (best > 0.25) return null;
+    for (lag = minLag; lag <= maxLag; lag++){
+      if (cmnd[lag] <= best * 1.15 + 0.02){ tau = lag; break; }
+    }
+    while (tau + 1 <= maxLag && cmnd[tau + 1] < cmnd[tau]) tau++;
+  }
+  var shift = 0;
+  if (tau > minLag && tau < maxLag){
+    var a = cmnd[tau - 1], b = cmnd[tau], c = cmnd[tau + 1];
+    var den = a - 2 * b + c;
+    if (den > 0) shift = clamp(0.5 * (a - c) / den, -1, 1);
+  }
+  var freq = sr / (tau + shift);
+  return (freq >= 60 && freq <= 650) ? freq : null;
+}
+/* F0 of one sample, from windows in the central part of its vowel
+   (after the oto consonant region, before the cutoff), so consonant
+   noise and the decayed tail do not skew the estimate. */
+function entryF0(e){
+  var buf = e.buffer;
+  var srcEnd = e.cutoff > 0 ? buf.duration - e.cutoff / 1000
+             : e.cutoff < 0 ? e.offset / 1000 + (-e.cutoff) / 1000
+             : buf.duration;
+  srcEnd = clamp(srcEnd, 0, buf.duration);
+  var vowelStart = (e.offset + Math.max(e.consonant, 0)) / 1000;
+  /* Without a usable consonant range, guess where the main vowel is:
+     later in a VCV sample, whose head is the previous vowel. */
+  if (e.consonant < 30)
+    vowelStart = e.offset / 1000 + (srcEnd - e.offset / 1000) * (e.isVCV ? 0.55 : 0.35);
+  vowelStart = clamp(vowelStart, 0, srcEnd);
+  if (srcEnd - vowelStart < 0.08){
+    vowelStart = buf.duration * 0.3;
+    srcEnd = buf.duration * 0.85;
+  }
+  var len = srcEnd - vowelStart;
+  var win = Math.min(0.12, len * 0.5);
+  var centers = len >= 0.24 ? [0.38, 0.5, 0.62] : [0.5];
+  var data = buf.getChannelData(0);
+  var freqs = [];
+  centers.forEach(function(c){
+    var center = vowelStart + len * c;
+    var f = estimateF0(data, buf.sampleRate, center - win / 2, center + win / 2);
+    if (f) freqs.push(f);
+  });
+  if (!freqs.length) return null;
+  var med = medianOf(freqs);
+  var kept = freqs.filter(function(f){ return Math.abs(12 * Math.log2(f / med)) <= 1; });
+  return kept.length ? medianOf(kept) : med;
+}
+/* Median recording pitch over several samples. Pure vowels are
+   preferred, then aliases ending in a vowel, then the longest other
+   samples; breath/silence entries are skipped. Estimates more than a
+   semitone from the median are dropped as outliers before the final
+   median. Returns {midi, freq, samples} or null. */
+function detectBasePitch(entries){
+  var vowelOrder = {"あ":0, "い":1, "う":2, "え":3, "お":4, "a":0, "i":1, "u":2, "e":3, "o":4};
+  var seenPath = {}, cands = [];
+  entries.forEach(function(e){
+    if (seenPath[e.path]) return;
+    seenPath[e.path] = true;
+    if (/息|breath|sil|無音/i.test(e.alias || "")) return;
+    if (!e.buffer || e.buffer.duration < 0.15) return;
+    /* Pure vowels first; in a VCV bank those are "- あ" / "a あ"
+       (or romaji "- a"), so match the syllable part too. */
+    var syllable = (e.alias || "").split(/\s+/).pop();
+    var tier = Object.prototype.hasOwnProperty.call(vowelOrder, syllable) ? 0
+             : /[あいうえお]$/.test(e.alias || "") ? 1 : 2;
+    cands.push({ e: e, tier: tier, order: tier === 0 ? vowelOrder[syllable] : 99 });
+  });
+  cands.sort(function(a, b){
+    if (a.tier !== b.tier) return a.tier - b.tier;
+    if (a.order !== b.order) return a.order - b.order;
+    return b.e.buffer.duration - a.e.buffer.duration;
+  });
+  var picked = cands.slice(0, 9);
+  var midis = [];
+  picked.forEach(function(c){
+    var f = entryF0(c.e);
+    if (f) midis.push(69 + 12 * Math.log2(f / 440));
+  });
+  /* Trust the result only with at least 3 estimates, unless the bank
+     simply has fewer candidate samples and every one of them agreed
+     to produce an estimate. */
+  if (midis.length < 3 && midis.length < picked.length) return null;
+  if (!midis.length) return null;
+  var med = medianOf(midis);
+  var kept = midis.filter(function(m){ return Math.abs(m - med) <= 1; });
+  if (kept.length) med = medianOf(kept);
+  return {
+    midi: med,
+    freq: 440 * Math.pow(2, (med - 69) / 12),
+    samples: kept.length || midis.length
+  };
+}
+/*PITCH-END*/
+
+/* Share of VCV-style aliases ("a か") among a bank's aliases, used to
+   tell a 連続音 bank apart from a 単独音 one. This player is 単独音-only
+   for now: a VCV bank is refused with a message instead of being sung
+   wrong. (The VCV synthesis code below stays for a later release.) */
+function vcvStats(aliases){
+  var seen = {}, vcv = 0, cv = 0;
+  aliases.forEach(function(alias){
+    if (!alias || seen[alias]) return;
+    seen[alias] = true;
+    if (/息|breath|sil|無音/i.test(alias)) return;
+    if (aliasPrefix(alias)) vcv++; else cv++;
+  });
+  return { vcv: vcv, cv: cv, ratio: (vcv + cv) ? vcv / (vcv + cv) : 0 };
+}
+function vcvBankError(){
+  return new Error("これは連続音（VCV）音源みたいです。このエディタは単独音音源のみ対応で、" +
+    "連続音には対応していません。単独音音源のzipを選んでね。" +
+    (bank ? "前に読み込んだ「" + bank.name + "」はそのまま使えます。" : ""));
+}
+async function loadBank(file){
+  ensureCtx();
+  stopTest();
+  els.bankStatus.innerHTML = "「" + esc(file.name) + "」を開いています…";
+  if (!file.size) throw new Error("ファイルが空でした。別の音源zipを選んでね。");
+  var zipBuf = await file.arrayBuffer();
+  if (!looksLikeZip(zipBuf)){
+    if (looksLikeUst(decodeSmart(zipBuf.slice(0, 8192))))
+      throw new Error("これはUSTファイルみたいです。「USTを読み込む」のほうで選んでね。ここでは単独音音源zip（.zip）を選んでください。");
+    throw new Error("zipファイルとして読めませんでした。単独音音源zip（.zip）を選んでね。");
+  }
+  var zipFiles = await parseZip(zipBuf, function(done, total){
+    els.bankStatus.innerHTML = "zipを解凍しています… " + done + " / " + total;
+  });
+  var paths = Object.keys(zipFiles);
+  var wavPaths = paths.filter(function(p){ return /\.wav$/i.test(p); });
+  if (!wavPaths.length) throw new Error("zipの中にwavファイルが見つかりませんでした。");
+
+  var byPath = {}, byBase = {};
+  wavPaths.forEach(function(p){
+    byPath[p.toLowerCase()] = p;
+    var b = p.split(/[\\/]/).pop().toLowerCase();
+    if (!byBase[b]) byBase[b] = p;
+  });
+
+  // character.txt for the bank name
+  var bankName = "";
+  var charPath = paths.filter(function(p){ return /(^|\/)character\.txt$/i.test(p); })[0];
+  if (charPath){
+    var ct = decodeSmart(zipFiles[charPath]);
+    var m = ct.match(/^\s*name\s*=\s*(.+)$/im);
+    if (m) bankName = m[1].trim();
+  }
+
+  // oto.ini (may exist in subfolders)
+  var otoPaths = paths.filter(function(p){ return /(^|\/)oto\.ini$/i.test(p); });
+  var otoRows = [];
+  for (var oi = 0; oi < otoPaths.length; oi++){
+    var dir = otoPaths[oi].replace(/oto\.ini$/i, "");
+    var text = decodeSmart(zipFiles[otoPaths[oi]]);
+    parseOto(text).forEach(function(r){ r.dir = dir; otoRows.push(r); });
+  }
+
+  /* Refuse a VCV bank up front, before decoding what may be hundreds
+     of wavs, so the message appears promptly instead of after a long
+     load (or a memory crash on a phone). */
+  var earlyAliases = otoRows.length
+    ? otoRows.map(function(r){ return r.alias || baseName(r.file); })
+    : wavPaths.map(function(p){ return baseName(p); });
+  if (vcvStats(earlyAliases).ratio > 0.6) throw vcvBankError();
+
+  // decode wavs once each
+  var buffers = {};
+  var failed = 0;
+  for (var wi = 0; wi < wavPaths.length; wi++){
+    var p = wavPaths[wi];
+    if (wi % 10 === 0 || wi === wavPaths.length - 1){
+      els.bankStatus.innerHTML = "wavを読み込んでいます… " + (wi + 1) + " / " + wavPaths.length;
+    }
+    try {
+      buffers[p] = await actx.decodeAudioData(zipFiles[p].slice().buffer);
+    } catch(e){ failed++; }
+  }
+  var decodedCount = Object.keys(buffers).length;
+  if (!decodedCount) throw new Error("wavを1つもデコードできませんでした（形式が特殊かもしれません）。");
+
+  var entries = [], aliasMap = new Map(), usedPaths = {};
+  function addEntry(entry){
+    entry.prefix = aliasPrefix(entry.alias);
+    entry.isVCV = !!entry.prefix;
+    entries.push(entry);
+    if (entry.alias && !aliasMap.has(entry.alias)) aliasMap.set(entry.alias, entry);
+    var bn = baseName(entry.path);
+    if (bn && !aliasMap.has(bn)) aliasMap.set(bn, entry);
+    /* Multi-pitch banks suffix aliases with the recording pitch
+       ("a かC4", "かC4"); register the stripped form too so plain
+       lyrics still resolve (the first pitch folder wins). */
+    [entry.alias, bn].forEach(function(k){
+      if (!k) return;
+      var stripped = k.replace(/[A-G]#?\d$/, "");
+      if (stripped && stripped !== k && !aliasMap.has(stripped)) aliasMap.set(stripped, entry);
+    });
+  }
+  otoRows.forEach(function(r){
+    var cand = (r.dir + r.file).toLowerCase();
+    var path = byPath[cand] || byBase[r.file.split(/[\\/]/).pop().toLowerCase()];
+    if (!path || !buffers[path]) return;
+    usedPaths[path] = true;
+    addEntry({
+      path: path, buffer: buffers[path],
+      alias: r.alias || baseName(path),
+      offset: r.offset, consonant: r.consonant, cutoff: r.cutoff,
+      pre: r.pre, overlap: r.overlap,
+      norm: computeNorm(buffers[path], r.offset, r.cutoff)
+    });
+  });
+  // wavs without oto rows still become playable by filename
+  wavPaths.forEach(function(p){
+    if (usedPaths[p] || !buffers[p]) return;
+    addEntry({
+      path: p, buffer: buffers[p], alias: baseName(p),
+      offset: 0, consonant: 80, cutoff: 0, pre: 0, overlap: 0,
+      norm: computeNorm(buffers[p], 0, 0)
+    });
+  });
+
+  /* Bank type from the aliases themselves: a VCV bank's entries look
+     like "a か" / "- か" (previous-vowel prefix + syllable), a CV
+     bank's are bare syllables. Count unique aliases so duplicated
+     oto rows do not skew the ratio. */
+  var stats = vcvStats(entries.map(function(e){ return e.alias; }));
+  var vcvCount = stats.vcv, cvCount = stats.cv;
+  var bankType = stats.ratio > 0.6 ? "vcv" : stats.ratio > 0.15 ? "mixed" : "cv";
+  if (bankType === "vcv") throw vcvBankError();
+  var bankTypeLabel = bankType === "mixed" ? "単独音＋連続音" : "単独音（CV）";
+  bank = { name: bankName || file.name.replace(/\.zip$/i, ""), entries: entries, aliasMap: aliasMap,
+           wavCount: decodedCount, type: bankType, typeLabel: bankTypeLabel,
+           vcvCount: vcvCount, cvCount: cvCount };
+  var profileInfo = applyBankProfile();
+  populateTestSelect();
+  useSynth = false;
+  els.synthBtn.setAttribute("aria-pressed", "false");
+  els.bankBtn.classList.add("loaded");
+  els.bankBtnText.textContent = "別の単独音音源zipを選ぶ";
+  var det = profileInfo.detected;
+  var baseLine = profileInfo.kind === "auto"
+      ? "<br><span class='ok'>基準音程を自動検出：" + noteName(settings.baseNote) + "</span>（約" +
+        Math.round(det.freq) + "Hz／" + det.samples + "音の中央値）"
+    : profileInfo.kind === "manual"
+      ? "<br>手動設定の基準音程 " + noteName(settings.baseNote) + " を優先しました" +
+        (det ? "（自動検出は " + noteName(Math.round(det.midi)) + "）" : "")
+    : profileInfo.kind === "savedMismatch"
+      ? "<br><span class='err'>保存済みの基準音程 " + noteName(settings.baseNote) +
+        " を復元しましたが、自動検出は " + noteName(Math.round(det.midi)) + " でした</span>" +
+        "（下の微調整のボタンで合わせられます）"
+    : profileInfo.kind === "saved"
+      ? "<br>保存済みの基準音程を復元：" + noteName(settings.baseNote)
+      : "<br><span class='err'>基準音程を自動検出できませんでした</span>（初期値 A#3。下の微調整で手動調整できます）";
+  els.bankStatus.innerHTML =
+    "<span class='name'>" + esc(bank.name) + "</span><br>" +
+    "<span class='ok'>読み込み完了</span>：" + bankTypeLabel + "音源／wav " + decodedCount + "音" +
+    (otoPaths.length ? "／oto.ini " + otoRows.length + "行" : "／oto.iniなし（ファイル名で対応付け）") +
+    baseLine +
+    (bankType === "mixed"
+      ? "<br><span class='err'>連続音を含む音源ですが、このエディタは単独音のみ対応です。単独音の音を優先して再生します（連続音としては再生されません）。</span>"
+      : "") +
+    (failed ? "<br><span class='err'>" + failed + "音はデコードできませんでした</span>" : "");
+  refreshNotes();
+}
+
+/* ---------- UST ---------- */
+function parseUst(text, fileName){
+  var sections = [], cur = null;
+  text.split(/\r\n|\r|\n/).forEach(function(line){
+    var m = line.match(/^\[#(.+)\]\s*$/);
+    if (m){ cur = { head: m[1].trim(), kv: {} }; sections.push(cur); return; }
+    if (!cur) return;
+    var eq = line.indexOf("=");
+    if (eq > 0) cur.kv[line.slice(0, eq).trim()] = line.slice(eq + 1).trim();
+  });
+  var tempo = 120, projectName = "";
+  var notes = [], time = 0;
+  sections.forEach(function(sec){
+    if (/^SETTING$/i.test(sec.head)){
+      var t = parseFloat(sec.kv.Tempo);
+      if (isFinite(t) && t > 0) tempo = t;
+      if (sec.kv.ProjectName) projectName = sec.kv.ProjectName;
+      return;
+    }
+    if (!/^\d+$/.test(sec.head)) return;   // PREV / NEXT / TRACKEND etc.
+    var nt = parseFloat(sec.kv.Tempo);
+    if (isFinite(nt) && nt > 0) tempo = nt;
+    var length = parseFloat(sec.kv.Length);
+    if (!isFinite(length) || length <= 0) length = 480;
+    var noteNum = parseInt(sec.kv.NoteNum, 10);
+    if (!isFinite(noteNum)) noteNum = 60;
+    var dur = length / 480 * 60 / tempo;
+    notes.push({
+      lyric: (sec.kv.Lyric || "R").trim() || "R",
+      noteNum: noteNum, length: length, tempo: tempo,
+      start: time, dur: dur,
+      velocity: parseFloat(sec.kv.Velocity) || 100,
+      intensity: parseFloat(sec.kv.Intensity) || 100,
+      pbs: sec.kv.PBS || "", pbw: sec.kv.PBW || "", pby: sec.kv.PBY || "",
+      vbr: sec.kv.VBR || "",
+      entry: null, missing: false, rest: false
+    });
+    time += dur;
+  });
+  if (!notes.length) throw new Error("USTの中に音符が見つかりませんでした。");
+  return { name: fileName, projectName: projectName, tempo: notes[0].tempo, notes: notes, total: time };
+}
+function setUst(parsed){
+  stopPlayback(true);
+  ust = parsed;
+  els.ustBtn.classList.add("loaded");
+  els.ustBtnText.textContent = "別のUSTを選ぶ";
+  var vcvLyrics = ust.notes.filter(function(n){ return !!parseLyric(n.lyric).prefix; }).length;
+  els.ustStatus.innerHTML =
+    "<span class='name'>" + esc(ust.projectName || ust.name) + "</span><br>" +
+    "<span class='ok'>読み込み完了</span>：音符 " + ust.notes.length + "個／テンポ " +
+    Math.round(ust.tempo) + "／長さ " + fmtTime(ust.total) +
+    (vcvLyrics ? "<br><span class='err'>連続音表記（VCV）の歌詞が " + vcvLyrics +
+      "個あります。このエディタは単独音のみ対応のため、単独音の音で再生します（連続音としては再生されません）。</span>" : "");
+  refreshNotes();
+}
+function demoUst(){
+  var seq = [
+    ["き",60],["ら",60],["き",67],["ら",67],["ひ",69],["か",69],["る",67,960,"70,182,55,20,20,0,0"],
+    ["お",65],["そ",65],["ら",64],["の",64],["ほ",62],["し",62],["よ",60,960,"70,182,55,20,20,0,0"]
+  ];
+  var tempo = 96, time = 0;
+  var notes = seq.map(function(s){
+    var length = s[2] || 480;
+    var dur = length / 480 * 60 / tempo;
+    var n = { lyric:s[0], noteNum:s[1], length:length, tempo:tempo, start:time, dur:dur,
+              velocity:100, intensity:100, pbs:"", pbw:"", pby:"", vbr:s[3] || "",
+              entry:null, missing:false, rest:false };
+    time += dur;
+    return n;
+  });
+  return { name:"お試しUST（きらきら星）", projectName:"きらきら星", tempo:tempo, notes:notes, total:time };
+}
+
+/* ---------- lyric -> sample resolution ---------- */
+var KATA_TO_HIRA = function(s){
+  return s.replace(/[\u30a1-\u30f6]/g, function(c){
+    return String.fromCharCode(c.charCodeAt(0) - 0x60);
+  });
+};
+var SMALL_TO_BIG = {"ぁ":"あ","ぃ":"い","ぅ":"う","ぇ":"え","ぉ":"お","ゃ":"や","ゅ":"ゆ","ょ":"よ","っ":"つ","ゎ":"わ"};
+var ROMAJI = {
+  a:"あ",i:"い",u:"う",e:"え",o:"お",n:"ん",
+  ka:"か",ki:"き",ku:"く",ke:"け",ko:"こ",sa:"さ",shi:"し",si:"し",su:"す",se:"せ",so:"そ",
+  ta:"た",chi:"ち",ti:"ち",tsu:"つ",tu:"つ",te:"て",to:"と",na:"な",ni:"に",nu:"ぬ",ne:"ね",no:"の",
+  ha:"は",hi:"ひ",fu:"ふ",hu:"ふ",he:"へ",ho:"ほ",ma:"ま",mi:"み",mu:"む",me:"め",mo:"も",
+  ya:"や",yu:"ゆ",yo:"よ",ra:"ら",ri:"り",ru:"る",re:"れ",ro:"ろ",wa:"わ",wo:"を",
+  ga:"が",gi:"ぎ",gu:"ぐ",ge:"げ",go:"ご",za:"ざ",ji:"じ",zi:"じ",zu:"ず",ze:"ぜ",zo:"ぞ",
+  da:"だ",di:"ぢ",du:"づ",de:"で",do:"ど",ba:"ば",bi:"び",bu:"ぶ",be:"べ",bo:"ぼ",
+  pa:"ぱ",pi:"ぴ",pu:"ぷ",pe:"ぺ",po:"ぽ",
+  kya:"きゃ",kyu:"きゅ",kyo:"きょ",sha:"しゃ",shu:"しゅ",sho:"しょ",cha:"ちゃ",chu:"ちゅ",cho:"ちょ",
+  nya:"にゃ",nyu:"にゅ",nyo:"にょ",hya:"ひゃ",hyu:"ひゅ",hyo:"ひょ",mya:"みゃ",myu:"みゅ",myo:"みょ",
+  rya:"りゃ",ryu:"りゅ",ryo:"りょ",gya:"ぎゃ",gyu:"ぎゅ",gyo:"ぎょ",ja:"じゃ",ju:"じゅ",jo:"じょ",
+  bya:"びゃ",byu:"びゅ",byo:"びょ",pya:"ぴゃ",pyu:"ぴゅ",pyo:"ぴょ"
+};
+function isRest(lyric){
+  return lyric === "R" || lyric === "r" || lyric === "休" || lyric === "";
+}
+/* ---------- VCV (連続音) lyric handling ----------
+   A VCV alias/lyric is "<previous vowel> <syllable>": "a か" is the
+   sample recorded transitioning from あ into か, "- か" starts a
+   phrase. VCV USTs write the prefix explicitly; with a CV UST and a
+   VCV bank the prefix is built from the previous note's vowel (the
+   first note of a phrase gets "-"). */
+var KANA_PREFIX = {"あ":"a", "い":"i", "う":"u", "え":"e", "お":"o", "ん":"n"};
+function parseLyric(lyric){
+  var m = /^([aiueonAIUEON\-])\s+(.+)$/.exec(lyric || "");
+  if (m) return { prefix: m[1].toLowerCase(), syllable: m[2].trim() };
+  m = /^([あいうえおん])\s+(.+)$/.exec(lyric || "");
+  if (m) return { prefix: KANA_PREFIX[m[1]], syllable: m[2].trim() };
+  return { prefix: null, syllable: lyric };
+}
+/* The VCV prefix of a bank alias, or null for a CV alias. The
+   syllable part is length-limited so breath aliases like
+   "- breath" are not mistaken for VCV entries. */
+function aliasPrefix(alias){
+  var m = /^([aiueon\-])\s+(\S+)$/.exec(alias || "");
+  if (!m) return null;
+  if (!/^([ぁ-んァ-ヶー]{1,3}|[a-z]{1,4})$/.test(m[2])) return null;
+  return m[1];
+}
+var KANA_VOWEL = {};
+[["a", "あかさたなはまやらわがざだばぱぁゃゎ"],
+ ["i", "いきしちにひみりゐぃぎじぢびぴ"],
+ ["u", "うくすつぬふむゆるぐずづぶぷぅゅ"],
+ ["e", "えけせてねへめれゑぇげぜでべぺ"],
+ ["o", "おこそとのほもよろをごぞどぼぽぉょを"]].forEach(function(pair){
+  pair[1].split("").forEach(function(c){ KANA_VOWEL[c] = pair[0]; });
+});
+KANA_VOWEL["ん"] = "n";
+/* The vowel a lyric ends on, for building the next note's VCV
+   prefix: "か"->a, "きゃ"->a, "ん"->n, romaji "ka"->a. Returns
+   undefined for ー/っ (the previous vowel carries over) and null
+   when unknown (the next note then starts a phrase with "-"). */
+function lyricVowel(lyric){
+  var s = parseLyric(lyric).syllable || "";
+  s = KATA_TO_HIRA(s).replace(/[A-G]#?\d$/, "").replace(/_.+$/, "");
+  if (!s) return null;
+  var last = s.charAt(s.length - 1);
+  if (last === "ー" || last === "っ") return undefined;
+  if (KANA_VOWEL[last]) return KANA_VOWEL[last];
+  var lower = s.toLowerCase();
+  if (/^[a-z]+$/.test(lower)){
+    var lc = lower.charAt(lower.length - 1);
+    if ("aiueo".indexOf(lc) >= 0) return lc;
+    if (lc === "n") return "n";
+  }
+  return null;
+}
+var KANA_TO_ROMAJI = {};
+Object.keys(ROMAJI).forEach(function(r){
+  if (!KANA_TO_ROMAJI[ROMAJI[r]]) KANA_TO_ROMAJI[ROMAJI[r]] = r;
+});
+/* Spellings of one syllable in fallback order: as written, without
+   pitch/underscore suffixes, hiragana, big-kana form, common
+   substitutions, and romaji<->kana. */
+function syllableVariants(base){
+  var out = [];
+  function push(x){ x = (x || "").trim(); if (x && out.indexOf(x) < 0) out.push(x); }
+  push(base);
+  push(base.replace(/[A-G]#?\d$/, ""));
+  push(base.replace(/_.+$/, ""));
+  var hira = KATA_TO_HIRA(base);
+  push(hira);
+  push(hira.split("").map(function(c){ return SMALL_TO_BIG[c] || c; }).join(""));
+  if (hira === "を") push("お");
+  if (hira === "づ") push("ず");
+  if (hira === "ぢ") push("じ");
+  var lower = base.toLowerCase();
+  if (ROMAJI[lower]) push(ROMAJI[lower]);
+  if (KANA_TO_ROMAJI[hira]) push(KANA_TO_ROMAJI[hira]);
+  return out;
+}
+function resolveEntry(lyric, prevEntry, prevVowel){
+  if (!bank) return null;
+  var map = bank.aliasMap;
+  if (lyric === "ー" || lyric === "-") return prevEntry || null;
+  var parsed = parseLyric(lyric);
+  var vars = syllableVariants(parsed.syllable);
+  /* 単独音-only for now, so the bare CV syllable wins: a mixed
+     CV+VCV bank sings with its CV samples, and a VCV UST on a CV
+     bank still resolves. VCV forms are only a fallback for a
+     syllable with no CV sample (e.g. a bank whose vowels exist
+     only as "- あ"); pure VCV banks are refused at load time. */
+  var i, j, key;
+  for (j = 0; j < vars.length; j++){
+    if (map.has(vars[j])) return map.get(vars[j]);
+  }
+  var prefixes = [];
+  if (parsed.prefix) prefixes.push(parsed.prefix);
+  var built = prevVowel || "-";
+  if (prefixes.indexOf(built) < 0) prefixes.push(built);
+  if (prefixes.indexOf("-") < 0) prefixes.push("-");
+  for (i = 0; i < prefixes.length; i++){
+    for (j = 0; j < vars.length; j++){
+      key = prefixes[i] + " " + vars[j];
+      if (map.has(key)) return map.get(key);
+    }
+  }
+  return null;
+}
+function refreshNotes(){
+  if (!ust){
+    els.chips.innerHTML = "<div class='empty'>まだ音符がありません。</div>";
+    els.notesSum.textContent = "USTを読み込むとここに並びます。タップでその音から再生できます。";
+    els.missingWarn.className = "warn";
+    updateTransportUI();
+    return;
+  }
+  var prev = null, prevVowel = null, missingSet = {}, matched = 0, singable = 0;
+  ust.notes.forEach(function(n){
+    n.rest = isRest(n.lyric);
+    n.syllable = parseLyric(n.lyric).syllable;
+    n.entry = n.rest ? null : resolveEntry(n.lyric, prev, prevVowel);
+    /* "ー" / "-" extends the previous vowel: it must not retrigger the
+       consonant, or a held note sounds re-articulated every note value. */
+    n.extension = (n.lyric === "ー" || n.lyric === "-");
+    /* The resolved sample's VCV prefix ("a" in "a か"), used by the
+       scheduler to crossfade from the previous note. */
+    n.prefix = (n.entry && n.entry.isVCV && !n.extension) ? n.entry.prefix : null;
+    if (n.rest){
+      prev = null;
+      prevVowel = null;
+    } else {
+      singable++;
+      if (n.entry){ matched++; prev = n.entry; }
+      else { n.missing = true; missingSet[n.lyric] = true; }
+      var v = lyricVowel(n.lyric);
+      if (v !== undefined) prevVowel = v;
+    }
+    if (n.entry) n.missing = false;
+  });
+  var missingList = Object.keys(missingSet);
+  els.notesSum.textContent =
+    "音符 " + ust.notes.length + "個" +
+    (bank ? "／" + bank.typeLabel + "音源で音源あり " + matched + " / " + singable
+          : useSynth ? "／仮の音で再生" : "／音源未読み込み");
+  if (bank && !useSynth && missingList.length){
+    els.missingWarn.textContent =
+      "音源に見つからない歌詞（無音になります）：" + missingList.join("、") +
+      "。歌詞の表記が単独音音源と合っているか確認してね（このエディタは単独音のみ対応です）。";
+    els.missingWarn.className = "warn show";
+  } else {
+    els.missingWarn.className = "warn";
+  }
+  var html = "";
+  ust.notes.forEach(function(n, i){
+    var cls = "chip" + (n.rest ? " rest" : "") + (n.missing && bank && !useSynth ? " missing" : "");
+    var label = n.rest ? "休" : (n.syllable || n.lyric);
+    var sub = n.rest ? "R"
+      : (n.prefix ? n.prefix + "→" : "") + noteName(n.noteNum) +
+        (n.missing && bank && !useSynth ? " ・なし" : "");
+    html += "<button type='button' class='" + cls + "' data-i='" + i + "' aria-label='" +
+      esc(n.rest ? label : n.lyric) + " " + esc(sub) + "'><span class='l'>" + esc(label) +
+      "</span><span class='n'>" + esc(sub) + "</span></button>";
+  });
+  els.chips.innerHTML = html;
+  curIndex = -1;
+  updateTransportUI();
+  warmScheduleCachesAsync();
+}
+
+/* ---------- scheduling ---------- */
+function scaledTotal(){ return ust ? ust.total / settings.tempoMul : 0; }
+/* Per-sample pitch deviation from the bank's detected median, in
+   semitones, estimated lazily and cached on the entry. Recorded
+   samples scatter around the bank pitch (in Kasane Teto tandoku,
+   ら/ひ sit ~1 semitone below the D#4 median), and a plain
+   playbackRate shift preserves that scatter, so two notes written at
+   the same pitch sing a semitone apart. A real resampler corrects
+   each sample to the target; subtracting the deviation here does the
+   same for the rate. Clamped so a mis-estimated breath/weird sample
+   cannot be shifted wildly. No correction when detection failed. */
+function entryPitchDeviation(e){
+  if (!e || !bank || bank.detectedMidi == null) return 0;
+  if (e._pitchDev == null){
+    var f = entryF0(e);
+    e._pitchDev = f ? clamp(69 + 12 * Math.log2(f / 440) - bank.detectedMidi, -2, 2) : 0;
+  }
+  return e._pitchDev;
+}
+function noteRate(n, e){
+  var semis = (n.noteNum + settings.transpose) - settings.baseNote
+            - entryPitchDeviation(e) + settings.cents / 100;
+  return Math.pow(2, semis / 12);
+}
+function applyPitchCurve(ctx, detune, n, noteStartAbs, noteEndAbs, collect){
+  // Mode2 pitchbend: PBS start ms, PBW widths ms, PBY heights (100 = 1 semitone)
+  if (n.pby){
+    var pbs = parseFloat(String(n.pbs).split(";")[0]);
+    if (!isFinite(pbs)) pbs = -40;
+    var widths = String(n.pbw).split(",").map(parseFloat).filter(isFinite);
+    var heights = String(n.pby).split(",").map(parseFloat).filter(isFinite);
+    if (heights.length){
+      var t = noteStartAbs + pbs / 1000 / settings.tempoMul;
+      detune.setValueAtTime(clamp(heights[0], -300, 300), Math.max(t, ctx.currentTime));
+      for (var i = 0; i < widths.length && i + 1 < heights.length; i++){
+        t += widths[i] / 1000 / settings.tempoMul;
+        detune.linearRampToValueAtTime(clamp(heights[i + 1], -300, 300), t);
+      }
+    }
+  }
+  // Vibrato: VBR=length%,cycleMs,depthCents,fadeIn%,fadeOut%,phase%,height%
+  if (n.vbr){
+    var v = String(n.vbr).split(",").map(parseFloat);
+    var lenPct = v[0], cycle = v[1], depth = v[2];
+    if (isFinite(lenPct) && isFinite(cycle) && cycle > 0 && isFinite(depth) && depth > 0){
+      var dur = noteEndAbs - noteStartAbs;
+      var vibLen = dur * clamp(lenPct, 0, 100) / 100;
+      if (vibLen > 0.08){
+        var vStart = noteEndAbs - vibLen;
+        var fadeIn = vibLen * clamp(isFinite(v[3]) ? v[3] : 20, 0, 100) / 100;
+        var fadeOut = vibLen * clamp(isFinite(v[4]) ? v[4] : 20, 0, 100) / 100;
+        var lfo = ctx.createOscillator();
+        lfo.frequency.value = 1000 / cycle;
+        var lfoGain = ctx.createGain();
+        lfoGain.gain.setValueAtTime(0, vStart);
+        lfoGain.gain.linearRampToValueAtTime(clamp(depth, 0, 200), vStart + Math.max(fadeIn, 0.01));
+        lfoGain.gain.setValueAtTime(clamp(depth, 0, 200), Math.max(vStart + fadeIn, noteEndAbs - fadeOut));
+        lfoGain.gain.linearRampToValueAtTime(0, noteEndAbs);
+        lfo.connect(lfoGain); lfoGain.connect(detune);
+        lfo.start(vStart); lfo.stop(noteEndAbs + 0.05);
+        collect.push(lfo);
+      }
+    }
+  }
+}
+/* Where in the sample to start, and how far before the beat to start it.
+   The vowel point (offset + preutterance) is kept aligned to the beat:
+   shifting the start earlier/later shifts the playback start by the same
+   amount, so the guard margin and the user's offset only change how much
+   of the consonant head is included, never the rhythm. */
+function sampleTiming(e, velocity, rate){
+  var buf = e.buffer;
+  var velFactor = Math.pow(2, (100 - clamp(velocity, 0, 200)) / 100);
+  var preEffMs = e.pre * tuning.preScale / 100;
+  var baseStartMs = e.offset + preEffMs * (1 - velFactor);
+  var shiftMs = tuning.startOffsetMs - GUARD_MS;
+  var srcStartMs = clamp(baseStartMs + shiftMs, 0, Math.max(0, buf.duration * 1000 - 20));
+  var actualShiftMs = srcStartMs - baseStartMs;
+  var srcEnd = e.cutoff > 0 ? buf.duration - e.cutoff / 1000
+             : e.cutoff < 0 ? e.offset / 1000 + (-e.cutoff) / 1000
+             : buf.duration;
+  srcEnd = clamp(srcEnd, srcStartMs / 1000 + 0.02, buf.duration);
+  /* Overlap point: how long after playback starts the sample reaches
+     offset+overlap, the point where a VCV crossfade from the previous
+     note completes. Velocity compresses the whole preutterance
+     region, so the overlap point scales with it. Banks that leave
+     overlap unset (0, or not inside the preutterance region) get the
+     usual rule of thumb, overlap = preutterance / 3. */
+  var overlapEffMs = e.overlap * tuning.preScale / 100;
+  if (!(overlapEffMs > 0 && overlapEffMs < preEffMs)) overlapEffMs = preEffMs * 0.35;
+  var overlapPosMs = e.offset + preEffMs * (1 - velFactor) + overlapEffMs * velFactor;
+  return {
+    srcStart: srcStartMs / 1000,
+    srcEnd: srcEnd,
+    prePlay: (preEffMs * velFactor - actualShiftMs) / 1000 / rate,
+    overlapDur: Math.max(0.005, (overlapPosMs - srcStartMs) / 1000 / rate)
+  };
+}
+/* Crossfade window for a VCV note whose sample starts with the
+   previous vowel ("a か"), relative to the note's beat (both values
+   <= 0). With a contiguous previous note this is UTAU's envelope:
+   fade in from the sample start (beat - preutterance) to the overlap
+   point, while the previous note fades out over the same window, so
+   the baked-in vowel transition takes over seamlessly. The window
+   is not allowed to start before the previous note has begun, which
+   is what keeps fast passages from smearing two notes back. Without
+   a previous note (phrase start, after a rest, previous sample
+   missing) the head vowel would sound like an extra syllable, so
+   the fade-in moves late and suppresses it instead. */
+function vcvFadeWindow(n, prevDurSec){
+  var timing = sampleTiming(n.entry, n.velocity, noteRate(n, n.entry));
+  if (prevDurSec == null){
+    var w = clamp(timing.prePlay - timing.overlapDur, 0.025, 0.35);
+    return { start: -w, end: 0 };
+  }
+  var start = -timing.prePlay;
+  var earliest = -prevDurSec + Math.min(0.03, prevDurSec * 0.25);
+  if (start < earliest) start = earliest;
+  var end = -timing.prePlay + timing.overlapDur;
+  if (end < start + 0.025) end = start + 0.025;
+  if (end > 0) end = 0;
+  return { start: start, end: end };
+}
+/* ---------- seamless vowel loop for held notes ----------
+   Looping the raw tail (consonant end -> cutoff) clicks/pulses on every
+   pass: the tail has usually decayed a little, so jumping back to the
+   louder vowel head at a random phase sounds like the vowel is being
+   re-articulated ("ら・あ・あ・あ"). Instead:
+   1. pick a stable stretch of vowel (low RMS variation, head and tail
+      at a similar level, avoiding the decayed end of the sample),
+   2. size it to a whole number of pitch periods and nudge the length
+      so the head and tail waveforms line up in phase,
+   3. bake a 40ms crossfade into the loop head (see makeLoopBuffer),
+      so the native loop wrap is continuous. The same schedule builder
+      feeds live playback and the wav export, so both get the fix. */
+var LOOP_CROSSFADE_SEC = 0.04;
+var EXTENSION_CROSSFADE_SEC = 0.04;
+function loopRegionFor(e, srcStart, srcEnd){
+  var vowelStart = (e.offset + Math.max(e.consonant, 0)) / 1000;
+  if (e.consonant < 30) vowelStart = srcStart + (srcEnd - srcStart) * (e.isVCV ? 0.55 : 0.4);
+  vowelStart = clamp(vowelStart, srcStart, srcEnd);
+  var key = Math.round(vowelStart * 1000) + ":" + Math.round(srcEnd * 1000);
+  if (e._loopRegion && e._loopRegion.key === key) return e._loopRegion.region;
+  var region = analyzeLoopRegion(e, vowelStart, srcEnd);
+  e._loopRegion = { key: key, region: region };
+  return region;
+}
+function analyzeLoopRegion(e, vowelStart, srcEnd){
+  var buf = e.buffer, sr = buf.sampleRate, data = buf.getChannelData(0);
+  var avail = srcEnd - vowelStart;
+  if (avail < 0.07) return null;
+  var cross = Math.min(LOOP_CROSSFADE_SEC, avail * 0.3);
+  var target = Math.min(clamp(avail * 0.55, 0.11, 0.26), avail - cross);
+  if (target < 0.05 || cross < 0.015) return null;
+
+  function rmsRange(a, b){
+    var i0 = Math.max(0, Math.floor(a * sr)), i1 = Math.min(data.length, Math.ceil(b * sr));
+    if (i1 <= i0) return 0;
+    var sum = 0, count = 0;
+    for (var i = i0; i < i1; i += 2){ sum += data[i] * data[i]; count++; }
+    return Math.sqrt(sum / count);
+  }
+  // 10ms frame RMS over the vowel, for stability scoring
+  var frameSec = 0.01, frames = [];
+  for (var ft = vowelStart; ft < srcEnd; ft += frameSec)
+    frames.push(rmsRange(ft, Math.min(srcEnd, ft + frameSec)));
+
+  var best = null;
+  var lastStart = srcEnd - target - cross;
+  for (var s = vowelStart; s <= lastStart + 1e-9; s += 0.005){
+    var f0 = Math.floor((s - vowelStart) / frameSec);
+    var f1 = Math.min(frames.length, Math.ceil((s + target + cross - vowelStart) / frameSec));
+    if (f1 - f0 < 3) continue;
+    var mean = 0, i;
+    for (i = f0; i < f1; i++) mean += frames[i];
+    mean /= (f1 - f0);
+    if (mean < 0.008) continue;   // effectively silent: not a vowel stretch
+    var varSum = 0;
+    for (i = f0; i < f1; i++) varSum += (frames[i] - mean) * (frames[i] - mean);
+    var cv = Math.sqrt(varSum / (f1 - f0)) / mean;
+    var headRms = rmsRange(s, s + cross), tailRms = rmsRange(s + target, s + target + cross);
+    if (headRms < 0.008 || tailRms < 0.008) continue;
+    var score = cv + 0.7 * Math.abs(Math.log(tailRms / headRms)) + 0.05 * (s - vowelStart);
+    if (!best || score < best.score) best = { score: score, start: s };
+  }
+  if (!best) return null;
+  var start = best.start;
+
+  // Pitch period by normalized autocorrelation over the chosen stretch.
+  var segStart = Math.floor(start * sr);
+  var segLen = Math.min(data.length - segStart, Math.floor((target + cross) * sr));
+  var period = null;
+  if (segLen > sr * 0.05){
+    var meanV = 0, j;
+    for (j = 0; j < segLen; j++) meanV += data[segStart + j];
+    meanV /= segLen;
+    var prefix = new Float64Array(segLen + 1);
+    for (j = 0; j < segLen; j++){
+      var d = data[segStart + j] - meanV;
+      prefix[j + 1] = prefix[j] + d * d;
+    }
+    var minLag = Math.max(2, Math.floor(sr / 500)), maxLag = Math.min(segLen - 2, Math.ceil(sr / 70));
+    var corrs = [], bestCorr = -1;
+    for (var lag = minLag; lag <= maxLag; lag++){
+      var num = 0, n = segLen - lag;
+      for (j = 0; j < n; j += 2)
+        num += (data[segStart + j] - meanV) * (data[segStart + j + lag] - meanV);
+      var den = Math.sqrt((prefix[n] ) * (prefix[segLen] - prefix[lag])) / 2;
+      var c = den > 0 ? num / den : 0;
+      corrs.push(c);
+      if (c > bestCorr) bestCorr = c;
+    }
+    if (bestCorr > 0.35){
+      // smallest lag close to the peak: the true period, not a multiple
+      for (var li = 0; li < corrs.length; li++){
+        if (corrs[li] >= bestCorr * 0.9){ period = (minLag + li) / sr; break; }
+      }
+    }
+  }
+
+  var length = target;
+  if (period) length = clamp(Math.round(target / period) * period, 0.05, srcEnd - cross - start);
+
+  // Nudge the length (within one pitch period) so the tail segment that
+  // gets crossfaded into the head is phase-aligned with the head.
+  var startS = Math.floor(start * sr), crossS = Math.floor(cross * sr);
+  function headTailCorr(lenS){
+    if (startS + lenS + crossS > data.length) return -1;
+    var ma = 0, mb = 0, k, count = 0;
+    for (k = 0; k < crossS; k += 2){ ma += data[startS + k]; mb += data[startS + lenS + k]; count++; }
+    ma /= count; mb /= count;
+    var num = 0, da = 0, db = 0;
+    for (k = 0; k < crossS; k += 2){
+      var xa = data[startS + k] - ma, xb = data[startS + lenS + k] - mb;
+      num += xa * xb; da += xa * xa; db += xb * xb;
+    }
+    return (da > 0 && db > 0) ? num / Math.sqrt(da * db) : -1;
+  }
+  var lenS = Math.round(length * sr);
+  var search = period ? Math.round(period * sr) : Math.round(0.003 * sr);
+  var bestLenS = lenS, bestHeadTail = headTailCorr(lenS);
+  for (var dl = -search; dl <= search; dl++){
+    var candS = lenS + dl;
+    if (candS < sr * 0.05 || start + candS / sr + cross > srcEnd) continue;
+    var cc = headTailCorr(candS);
+    if (cc > bestHeadTail){ bestHeadTail = cc; bestLenS = candS; }
+  }
+  return { start: start, length: bestLenS / sr, cross: cross, corr: bestHeadTail };
+}
+/* Bake the loop seam into a copy of the sample: the first `cross`
+   seconds of the loop region become an equal-power crossfade from the
+   material just past the loop end into the loop head. Looping that
+   region then continues the waveform across the wrap instead of
+   jumping. When head and tail are strongly correlated (phase-aligned
+   vowel), a pure equal-power fade would swell by up to +3dB at its
+   centre, so the curve is blended toward equal-gain by the measured
+   correlation; uncorrelated material keeps the equal-power shape. */
+function makeLoopBuffer(ctx, e, region){
+  var buf = e.buffer, sr = buf.sampleRate;
+  var startS = Math.round(region.start * sr);
+  var lenS = Math.round(region.length * sr);
+  var crossS = Math.min(Math.round(region.cross * sr), lenS);
+  lenS = Math.min(lenS, buf.length - crossS - startS);
+  var out = ctx.createBuffer(buf.numberOfChannels, startS + lenS, sr);
+  var alpha = clamp(region.corr, 0, 1);
+  for (var ch = 0; ch < buf.numberOfChannels; ch++){
+    var src = buf.getChannelData(ch), dst = out.getChannelData(ch);
+    dst.set(src.subarray(0, startS + lenS));
+    for (var i = 0; i < crossS; i++){
+      var t = (i + 0.5) / crossS;
+      var fadeIn = alpha * t + (1 - alpha) * Math.sin(t * Math.PI / 2);
+      var fadeOut = alpha * (1 - t) + (1 - alpha) * Math.cos(t * Math.PI / 2);
+      dst[startS + i] = src[startS + i] * fadeIn + src[startS + lenS + i] * fadeOut;
+    }
+  }
+  return out;
+}
+function fadeCurve(peak, fadeInCurve){
+  var pts = new Float32Array(33);
+  for (var i = 0; i < pts.length; i++){
+    var t = i / (pts.length - 1);
+    pts[i] = peak * (fadeInCurve ? Math.sin(t * Math.PI / 2) : Math.cos(t * Math.PI / 2));
+  }
+  return pts;
+}
+function buildSchedule(ctx, destination, startAt, fromSec){
+  var created = [];
+  var loopBuffers = new Map();   // baked loop buffers, shared within one schedule
+  var mul = settings.tempoMul;
+  ust.notes.forEach(function(n, noteIdx){
+    if (n.rest) return;
+    var nStart = n.start / mul, nEnd = (n.start + n.dur) / mul;
+    if (nEnd <= fromSec) return;
+    var noteStartAbs = startAt + (nStart - fromSec);
+    var noteEndAbs = startAt + (nEnd - fromSec);
+    var midNote = fromSec > nStart;
+    var gain = ctx.createGain();
+    gain.connect(destination);
+    var vol = clamp(n.intensity / 100, 0, 1.6);
+
+    if (useSynth || !n.entry){
+      if (!useSynth) return;   // missing sample: silence
+      var osc = ctx.createOscillator();
+      osc.type = "sawtooth";
+      var semis = (n.noteNum + settings.transpose) - 69 + settings.cents / 100;
+      osc.frequency.value = 440 * Math.pow(2, semis / 12);
+      var filt = ctx.createBiquadFilter();
+      filt.type = "lowpass"; filt.frequency.value = 1100; filt.Q.value = 0.6;
+      osc.connect(filt); filt.connect(gain);
+      var synthExt = n.extension && !midNote;
+      var synthNext = ust.notes[noteIdx + 1];
+      var synthToExt = synthNext && synthNext.extension && !synthNext.rest;
+      var sStart = Math.max(synthExt ? noteStartAbs - EXTENSION_CROSSFADE_SEC : noteStartAbs, startAt);
+      var peak = 0.14 * vol;
+      var synthFadeIn = synthExt ? Math.max(0.005, noteStartAbs - sStart) : 0.03;
+      if (synthExt) gain.gain.setValueCurveAtTime(fadeCurve(peak, true), sStart, synthFadeIn);
+      else {
+        gain.gain.setValueAtTime(0, sStart);
+        gain.gain.linearRampToValueAtTime(peak, sStart + synthFadeIn);
+      }
+      if (synthToExt){
+        gain.gain.setValueCurveAtTime(fadeCurve(peak, false),
+          Math.max(sStart + synthFadeIn + 0.001, noteEndAbs - EXTENSION_CROSSFADE_SEC),
+          EXTENSION_CROSSFADE_SEC + 0.01);
+      } else {
+        gain.gain.setValueAtTime(peak, Math.max(sStart + synthFadeIn + 0.001, noteEndAbs - 0.05));
+        gain.gain.linearRampToValueAtTime(0, noteEndAbs + 0.03);
+      }
+      if (!midNote) applyPitchCurve(ctx, osc.detune, n, noteStartAbs, noteEndAbs, created);
+      osc.start(sStart); osc.stop(noteEndAbs + 0.08);
+      created.push(osc);
+      return;
+    }
+
+    var e = n.entry, buf = e.buffer;
+    var rate = noteRate(n, e);
+    var timing = sampleTiming(e, n.velocity, rate);
+    var srcStart = timing.srcStart, srcEnd = timing.srcEnd, prePlay = timing.prePlay;
+
+    var isExtension = n.extension && !midNote;
+    var playStart, offsetInSrc = srcStart;
+    if (midNote){
+      playStart = startAt;
+      offsetInSrc = srcStart + (prePlay + (fromSec - nStart)) * rate;
+    } else if (isExtension){
+      // Held vowel: start in the vowel (set below), crossfading in over
+      // the previous note's tail instead of re-attacking the consonant.
+      playStart = Math.max(startAt, noteStartAbs - EXTENSION_CROSSFADE_SEC);
+    } else {
+      playStart = noteStartAbs - prePlay;
+      if (playStart < startAt){
+        // consonant would start before the schedule point: skip its head so the vowel still lands on the beat
+        offsetInSrc = srcStart + (startAt - playStart) * rate;
+        playStart = startAt;
+      }
+    }
+
+    /* VCV crossfade window for this note (see vcvFadeWindow), and
+       whether the next note crossfades in the same way -- then this
+       note fades out over that window, ending at the next sample's
+       overlap point, instead of ringing into its consonant. */
+    var prevNote = ust.notes[noteIdx - 1];
+    var prevContiguous = prevNote && !prevNote.rest && prevNote.entry && !useSynth &&
+      Math.abs((prevNote.start + prevNote.dur) - n.start) < 0.001;
+    var vcvWin = (!isExtension && !midNote && n.prefix && n.prefix !== "-")
+      ? vcvFadeWindow(n, prevContiguous ? prevNote.dur / mul : null)
+      : null;
+    var next = ust.notes[noteIdx + 1];
+    var toExtension = next && !next.rest && next.extension && next.entry;
+    var toVcv = next && !next.rest && next.entry && !useSynth &&
+      next.prefix && next.prefix !== "-" &&
+      Math.abs(next.start - (n.start + n.dur)) < 0.001;
+    var desiredStop, fadeOutStart;
+    if (toExtension){
+      desiredStop = noteEndAbs + 0.01;
+      fadeOutStart = noteEndAbs - EXTENSION_CROSSFADE_SEC;
+    } else if (toVcv){
+      var winNext = vcvFadeWindow(next, n.dur / mul);
+      fadeOutStart = noteEndAbs + winNext.start;
+      desiredStop = noteEndAbs + winNext.end + 0.005;
+    } else if (next && !next.rest && next.entry && !useSynth){
+      /* Crossfade into the next consonant instead of letting this vowel
+         ring at full volume over its attack. */
+      var nextPre = sampleTiming(next.entry, next.velocity, noteRate(next, next.entry)).prePlay;
+      var cross = clamp(nextPre * 0.7, 0.03, 0.09);
+      desiredStop = noteEndAbs + 0.015;
+      fadeOutStart = noteEndAbs - cross;
+    } else {
+      desiredStop = noteEndAbs + 0.06;
+      fadeOutStart = desiredStop - 0.045;
+    }
+
+    /* The seamless loop is only needed when the note outlasts the
+       sample; shorter notes keep the natural recorded vowel. Held
+       (extension) notes always start inside the stable vowel stretch. */
+    var region = null;
+    if (settings.loop && (isExtension ||
+        offsetInSrc + (desiredStop - playStart) * rate > srcEnd - 0.005)){
+      region = loopRegionFor(e, srcStart, srcEnd);
+    }
+    if (isExtension){
+      offsetInSrc = region ? region.start + region.cross
+        : clamp((e.offset + Math.max(e.consonant, 0)) / 1000, srcStart, srcEnd - 0.02);
+    }
+    var useLoop = !!(region &&
+      offsetInSrc + (desiredStop - playStart) * rate > srcEnd - 0.005);
+    if (!useLoop && offsetInSrc >= srcEnd) return;   // already past the sample
+
+    var src = ctx.createBufferSource();
+    src.playbackRate.value = rate;
+    if (useLoop){
+      var loopKey = e.path + "|" + e.alias + "|" +
+        Math.round(region.start * 1000) + ":" + Math.round(region.length * 1000);
+      if (!loopBuffers.has(loopKey)) loopBuffers.set(loopKey, makeLoopBuffer(ctx, e, region));
+      src.buffer = loopBuffers.get(loopKey);
+      src.loop = true;
+      src.loopStart = region.start;
+      src.loopEnd = Math.min(region.start + region.length, src.buffer.duration);
+      if (offsetInSrc >= src.loopEnd){
+        offsetInSrc = src.loopStart + ((offsetInSrc - src.loopStart) % region.length);
+      }
+    } else {
+      src.buffer = buf;
+    }
+    src.connect(gain);
+
+    /* 0.8 (was 0.9) leaves headroom for the crossfade overlap with the
+       neighbouring note before the master soft ceiling has to act. */
+    var peak2 = 0.8 * vol * (settings.normalize ? e.norm : 1);
+    /* Short attack fade only (click suppression) for CV notes: the oto
+       overlap used to be applied here as a fade-in of up to 90ms,
+       which softened/clipped the consonant head on every note.
+       Extension notes and VCV notes instead get a full equal-power
+       crossfade in, matching the previous note's crossfade out, so
+       the vowel neither dips nor re-attacks. */
+    var fadeIn = isExtension
+      ? Math.max(0.005, noteStartAbs - playStart)
+      : vcvWin
+        ? Math.max(0.005, (noteStartAbs + vcvWin.end) - playStart)
+        : clamp(tuning.attackMs / 1000, 0.001, 0.05);
+    var naturalEnd = useLoop ? Infinity : playStart + (srcEnd - offsetInSrc) / rate;
+    var stopAt = Math.min(desiredStop, naturalEnd);
+    if (!toExtension && !(next && !next.rest && next.entry))
+      fadeOutStart = stopAt - 0.045;
+    if (stopAt <= playStart + 0.01) return;
+    /* The fade-out must not start inside the fade-in curve (Web Audio
+       rejects overlapping curve events), so clamp against the real
+       fade-in end even when the attack fade itself is shortened. */
+    var fadeInEnd = playStart + fadeIn;
+    if (!vcvWin && !isExtension)
+      fadeIn = Math.min(fadeIn, Math.max(0.001, (stopAt - playStart) / 3));
+    fadeOutStart = clamp(fadeOutStart, fadeInEnd + 0.001, Math.max(fadeInEnd + 0.001, stopAt - 0.005));
+    if (vcvWin){
+      var vcvFadeStart = noteStartAbs + vcvWin.start;
+      var vcvFadeEnd = noteStartAbs + vcvWin.end;
+      if (vcvFadeStart > playStart + 0.001){
+        gain.gain.setValueAtTime(0, playStart);
+        gain.gain.setValueCurveAtTime(fadeCurve(peak2, true), vcvFadeStart,
+          Math.max(0.01, vcvFadeEnd - vcvFadeStart));
+      } else {
+        gain.gain.setValueCurveAtTime(fadeCurve(peak2, true), playStart,
+          Math.max(0.01, vcvFadeEnd - playStart));
+      }
+    } else if (isExtension){
+      gain.gain.setValueCurveAtTime(fadeCurve(peak2, true), playStart, fadeIn);
+    } else {
+      gain.gain.setValueAtTime(0, playStart);
+      gain.gain.linearRampToValueAtTime(peak2, playStart + fadeIn);
+    }
+    if ((toExtension || toVcv) && stopAt - fadeOutStart > 0.001){
+      gain.gain.setValueCurveAtTime(fadeCurve(peak2, false), fadeOutStart, stopAt - fadeOutStart);
+    } else if (fadeOutStart < stopAt){
+      gain.gain.setValueAtTime(peak2, fadeOutStart);
+      gain.gain.linearRampToValueAtTime(0, stopAt);
+    } else {
+      /* Sample ends before the fade-in completes (pathological oto):
+         still ramp down instead of hard-stopping at full gain. */
+      gain.gain.setValueAtTime(peak2, Math.max(fadeInEnd, stopAt - 0.01));
+      gain.gain.linearRampToValueAtTime(0, stopAt + 0.01);
+    }
+    if (!midNote) applyPitchCurve(ctx, src.detune, n, noteStartAbs, noteEndAbs, created);
+    src.start(playStart, offsetInSrc);
+    src.stop(stopAt + 0.02);
+    created.push(src);
+  });
+  return created;
+}
+
+/* ---------- schedule cache warming ----------
+   buildSchedule lazily runs per-sample pitch estimation and loop-region
+   analysis. That work must NOT happen after the start time is fixed:
+   the audio clock keeps running while the main thread crunches, so on
+   a phone the first sources can be created with start times already in
+   the past, which makes them fire immediately and bunch up/overlap at
+   the head of the song. Warm the caches first (asynchronously after a
+   bank/UST load so tap-to-sound stays snappy, synchronously as a
+   guarantee right before scheduling), then fix the start time. */
+var warmToken = 0;
+function warmNoteCache(n){
+  if (!n || n.rest || !n.entry || useSynth) return;
+  var rate = noteRate(n, n.entry);   // caches the pitch deviation
+  if (settings.loop){
+    var timing = sampleTiming(n.entry, n.velocity, rate);
+    loopRegionFor(n.entry, timing.srcStart, timing.srcEnd);
+  }
+}
+function warmScheduleCaches(){
+  if (!ust || !bank || useSynth) return;
+  warmToken++;   // cancel any async warming; this pass covers it
+  ust.notes.forEach(warmNoteCache);
+}
+function warmScheduleCachesAsync(){
+  var token = ++warmToken;
+  if (!ust || !bank || useSynth) return;
+  var notes = ust.notes.slice(), i = 0;
+  var step = function(){
+    if (token !== warmToken) return;
+    var t0 = Date.now();
+    while (i < notes.length && Date.now() - t0 < 12) warmNoteCache(notes[i++]);
+    if (i < notes.length) setTimeout(step, 0);
+  };
+  setTimeout(step, 0);
+}
+
+/* ---------- transport ---------- */
+function ready(){
+  if (!ust) return "先にUSTを読み込んでね（お試しUSTでもOK）。";
+  if (!bank && !useSynth) return "先に単独音音源zipを読み込むか、「仮の音」をオンにしてね。";
+  return "";
+}
+function currentPosition(){
+  if (mode === "idle" || !actx) return startOffset;
+  return startOffset + (actx.currentTime - startCtxTime);
+}
+function stopSources(){
+  sources.forEach(function(s){ try { s.stop(); } catch(e){} try { s.disconnect(); } catch(e){} });
+  sources = [];
+}
+function headroomFor(fromSec){
+  // seconds of lead-in so the first consonant (preutterance) is not cut off
+  if (!ust || useSynth || !bank) return 0;
+  var mul = settings.tempoMul, head = 0;
+  ust.notes.forEach(function(n){
+    var nStart = n.start / mul;
+    if (n.rest || !n.entry || nStart < fromSec - 0.001 || nStart > fromSec + 0.5) return;
+    var pre = sampleTiming(n.entry, n.velocity, noteRate(n, n.entry)).prePlay - (nStart - fromSec);
+    if (pre > head) head = pre;
+  });
+  return clamp(head, 0, 0.6);
+}
+function scheduleFrom(fromSec){
+  ensureCtx();
+  stopTest();
+  stopSources();
+  warmScheduleCaches();   // before fixing startAt: see warming note above
+  var startAt = actx.currentTime + 0.12 + headroomFor(fromSec);
+  sources = buildSchedule(actx, master, startAt, fromSec);
+  startCtxTime = startAt;
+  startOffset = fromSec;
+}
+async function play(){
+  var problem = ready();
+  if (problem){ setMsg(problem, true); return; }
+  ensureCtx();
+  if (mode === "paused"){
+    await actx.resume();
+    mode = "playing";
+  } else {
+    if (startOffset >= scaledTotal() - 0.05) startOffset = 0;
+    await actx.resume();
+    scheduleFrom(startOffset);
+    mode = "playing";
+  }
+  setMsg("");
+  updateTransportUI();
+  startRaf();
+}
+async function pause(){
+  if (mode !== "playing") return;
+  await actx.suspend();
+  mode = "paused";
+  updateTransportUI();
+}
+function stopPlayback(silent){
+  stopSources();
+  if (actx && actx.state === "suspended") actx.resume();
+  mode = "idle";
+  startOffset = 0;
+  curIndex = -1;
+  if (rafId) cancelAnimationFrame(rafId);
+  rafId = null;
+  highlight(-1);
+  updateTransportUI();
+  if (!silent) setMsg("");
+}
+function seekTo(sec){
+  sec = clamp(sec, 0, Math.max(0, scaledTotal() - 0.01));
+  if (mode === "playing" || mode === "paused"){
+    var wasPaused = mode === "paused";
+    scheduleFrom(sec);
+    if (wasPaused) actx.suspend();
+    curIndex = -1;
+  } else {
+    startOffset = sec;
+  }
+  updateTransportUI();
+  updateProgress(sec);
+}
+function restartKeepingPosition(fraction){
+  if (mode !== "playing" && mode !== "paused"){ updateTransportUI(); return; }
+  var pos = fraction != null ? fraction * scaledTotal() : currentPosition();
+  seekTo(pos);
+}
+function updateTransportUI(){
+  var playing = mode === "playing";
+  els.playIcon.style.display = playing ? "none" : "";
+  els.pauseIcon.style.display = playing ? "" : "none";
+  els.playBtn.setAttribute("aria-label", playing ? "一時停止" : "再生");
+  var total = scaledTotal();
+  els.seek.max = total > 0 ? total : 0;
+  els.timeTotal.textContent = fmtTime(total);
+  if (mode === "idle"){
+    els.timeCur.textContent = fmtTime(startOffset);
+    if (!seekDragging) els.seek.value = startOffset;
+    if (startOffset === 0){
+      els.nowLyric.textContent = "♪";
+      els.nowNote.textContent = "—";
+      els.nowPos.textContent = ust
+        ? (bank || useSynth ? "再生ボタンで歌い始めます" : "音源zipを読み込むと再生できます")
+        : "音源とUSTを読み込むと再生できます";
+    }
+  }
+}
+function highlight(idx){
+  var chips = els.chips.children;
+  for (var i = 0; i < chips.length; i++){
+    if (chips[i].classList) chips[i].classList.toggle("now", i === idx);
+  }
+  if (idx >= 0 && chips[idx]){
+    var r = els.chips.getBoundingClientRect();
+    if (r.bottom > 0 && r.top < window.innerHeight){
+      chips[idx].scrollIntoView({ block: "nearest", behavior: "smooth" });
+    }
+  }
+}
+function updateProgress(pos){
+  if (!seekDragging) els.seek.value = pos;
+  els.timeCur.textContent = fmtTime(pos);
+  if (!ust) return;
+  var mul = settings.tempoMul, idx = -1;
+  for (var i = 0; i < ust.notes.length; i++){
+    var n = ust.notes[i];
+    if (pos >= n.start / mul && pos < (n.start + n.dur) / mul){ idx = i; break; }
+  }
+  if (idx !== curIndex){
+    curIndex = idx;
+    highlight(idx);
+    if (idx >= 0){
+      var note = ust.notes[idx];
+      els.nowLyric.textContent = note.rest ? "休" : (note.syllable || note.lyric);
+      els.nowNote.textContent = note.rest ? "休符" : noteName(note.noteNum + settings.transpose);
+      els.nowPos.textContent = (idx + 1) + " / " + ust.notes.length + " 音目" +
+        (note.prefix ? "（" + note.prefix + " " + (note.syllable || note.lyric) + "）" : "") +
+        (note.missing && bank && !useSynth ? "（音源なし）" : "");
+    }
+  }
+}
+function startRaf(){
+  if (rafId) cancelAnimationFrame(rafId);
+  var tick = function(){
+    if (mode !== "playing" && mode !== "paused") return;
+    var pos = currentPosition();
+    if (pos >= scaledTotal() + 0.15){
+      stopPlayback(true);
+      setMsg("再生おわり🌙 もう一度聞くときは再生ボタンを押してね。");
+      return;
+    }
+    updateProgress(Math.max(0, pos));
+    rafId = requestAnimationFrame(tick);
+  };
+  rafId = requestAnimationFrame(tick);
+}
+
+/* ---------- wav export ---------- */
+function encodeWav(buffer){
+  var ch = Math.min(2, buffer.numberOfChannels);
+  var sr = buffer.sampleRate, len = buffer.length;
+  var bytes = 44 + len * ch * 2;
+  var ab = new ArrayBuffer(bytes);
+  var v = new DataView(ab);
+  function wstr(off, s){ for (var i = 0; i < s.length; i++) v.setUint8(off + i, s.charCodeAt(i)); }
+  wstr(0, "RIFF"); v.setUint32(4, bytes - 8, true); wstr(8, "WAVE");
+  wstr(12, "fmt "); v.setUint32(16, 16, true); v.setUint16(20, 1, true);
+  v.setUint16(22, ch, true); v.setUint32(24, sr, true);
+  v.setUint32(28, sr * ch * 2, true); v.setUint16(32, ch * 2, true); v.setUint16(34, 16, true);
+  wstr(36, "data"); v.setUint32(40, len * ch * 2, true);
+  var chans = [];
+  for (var c = 0; c < ch; c++) chans.push(buffer.getChannelData(c));
+  var off = 44;
+  for (var i = 0; i < len; i++){
+    for (var c2 = 0; c2 < ch; c2++){
+      var s = clamp(chans[c2][i], -1, 1);
+      v.setInt16(off, s < 0 ? s * 0x8000 : s * 0x7FFF, true);
+      off += 2;
+    }
+  }
+  return new Blob([ab], { type: "audio/wav" });
+}
+async function exportWav(){
+  var problem = ready();
+  if (problem){ setMsg(problem, true); return; }
+  els.exportBtn.disabled = true;
+  els.exportText.textContent = "書き出し中…";
+  els.saveLink.className = "savelink";
+  try {
+    var sr = 44100;
+    var head = headroomFor(0);
+    var dur = scaledTotal() + head + 0.4;
+    warmScheduleCaches();
+    var off = new OfflineAudioContext(2, Math.ceil(sr * dur), sr);
+    var m = makeMasterChain(off);
+    buildSchedule(off, m, 0.02 + head, 0);
+    var rendered = await off.startRendering();
+    var blob = encodeWav(rendered);
+    if (exportUrl) URL.revokeObjectURL(exportUrl);
+    exportUrl = URL.createObjectURL(blob);
+    var name = (ust.projectName || ust.name.replace(/\.ust$/i, "") || "utau") + ".wav";
+    els.saveLink.href = exportUrl;
+    els.saveLink.download = name;
+    els.saveLink.textContent = "「" + name + "」を保存する（" + (blob.size / 1024 / 1024).toFixed(1) + "MB）";
+    els.saveLink.className = "savelink show";
+    setMsg("書き出し完了🌙 下のボタンから保存してね。");
+  } catch(e){
+    setMsg("書き出しに失敗しました：" + e.message, true);
+  } finally {
+    els.exportBtn.disabled = false;
+    els.exportText.textContent = "wavに書き出して保存";
+  }
+}
+
+/* ---------- per-bank tuning profile ---------- */
+function fmtSigned(v, unit){
+  return (v > 0 ? "+" : v < 0 ? "" : "±") + v + unit;
+}
+function profileKey(){
+  return bank ? "sumahoutaupureiya:tuning:" + bank.name : null;
+}
+function saveProfile(){
+  var key = profileKey();
+  if (!key) return;
+  try {
+    localStorage.setItem(key, JSON.stringify({
+      startOffsetMs: tuning.startOffsetMs,
+      preScale: tuning.preScale,
+      attackMs: tuning.attackMs,
+      baseNote: settings.baseNote,
+      cents: settings.cents
+    }));
+  } catch(e){ /* storage unavailable (private mode etc.): keep session-only */ }
+}
+function readProfile(){
+  var key = profileKey();
+  if (!key) return null;
+  try {
+    var raw = localStorage.getItem(key);
+    if (!raw) return null;
+    var p = JSON.parse(raw);
+    return (p && typeof p === "object") ? p : null;
+  } catch(e){ return null; }
+}
+function syncBaseCentsUI(){
+  $("baseVal").textContent = noteName(settings.baseNote) + "（" + settings.baseNote + "）";
+  $("cents").value = settings.cents;
+  $("centsVal").textContent = fmtSigned(settings.cents, "¢");
+}
+function syncTuningUI(){
+  $("startOffset").value = tuning.startOffsetMs;
+  $("startOffsetVal").textContent = fmtSigned(tuning.startOffsetMs, "ms");
+  $("preScale").value = tuning.preScale;
+  $("preScaleVal").textContent = tuning.preScale + "%";
+  $("attackMs").value = tuning.attackMs;
+  $("attackVal").textContent = tuning.attackMs + "ms";
+  els.tuningTarget.innerHTML = bank
+    ? "対象音源：<b>" + esc(bank.name) + "</b>（基準音程・微調整はこの音源用に保存され、次回読み込んだときに復元されます）"
+    : "音源を読み込むと、その音源専用の設定として保存されます。";
+  els.testBtn.disabled = !bank;
+  els.testLyric.disabled = !bank;
+}
+function setBaseInfo(text){
+  var el = $("baseInfo");
+  if (el) el.textContent = text || "";
+}
+function manualBaseInfo(){
+  /* A base pitch set by hand before any bank is loaded is an explicit
+     instruction for the bank about to be loaded; remember it so the
+     load does not silently override it with a saved/auto value. */
+  if (!bank) manualBaseSetBeforeLoad = true;
+  setBaseInfo("手動で設定中：" + noteName(settings.baseNote) +
+    (settings.cents ? "（微調整 " + fmtSigned(settings.cents, "¢") + "）" : "") +
+    (bank ? "。この音源用に保存されます" : ""));
+  updateDetectBtn();
+}
+/* Offer one-tap correction when the effective base pitch disagrees
+   with what was detected from the samples (the classic trap: a wrong
+   value saved for this bank earlier keeps being restored). */
+function updateDetectBtn(){
+  var btn = $("applyDetectedBtn");
+  if (!btn) return;
+  var effective = settings.baseNote - settings.cents / 100;
+  if (bank && lastDetected && Math.abs(effective - lastDetected.midi) > 0.6){
+    btn.textContent = "自動検出の " + noteName(Math.round(lastDetected.midi)) +
+      "（約" + Math.round(lastDetected.freq) + "Hz）に合わせる";
+    btn.style.display = "";
+  } else {
+    btn.style.display = "none";
+  }
+}
+function applyDetectedBase(){
+  if (!lastDetected) return;
+  settings.baseNote = clamp(Math.round(lastDetected.midi), 36, 84);
+  settings.cents = clamp(Math.round((lastDetected.midi - settings.baseNote) * 100 / 5) * 5, -50, 50);
+  saveProfile();
+  syncBaseCentsUI();
+  setBaseInfo("基準音程を自動検出：" + noteName(settings.baseNote) + "（約" +
+    Math.round(lastDetected.freq) + "Hz／" + lastDetected.samples + "音の中央値）");
+  updateDetectBtn();
+}
+/* Base pitch precedence on bank load:
+   1. a value the user set by hand just before loading (explicit),
+   2. the saved per-bank profile,
+   3. auto-detection from the samples.
+   Detection always runs, even when 1/2 win, so a saved value that
+   disagrees with the samples can be flagged instead of silently
+   restored (a wrong value saved once otherwise keeps coming back,
+   and a hand-set value used to be overridden the same way). The
+   detected median also anchors per-sample pitch correction.
+   Returns {kind:"manual"|"saved"|"savedMismatch"|"auto"|"failed",
+   detected}. */
+function applyBankProfile(){
+  var p = readProfile();
+  var hasSavedBase = !!(p && isFinite(p.baseNote));
+  if (p){
+    if (isFinite(p.startOffsetMs)) tuning.startOffsetMs = clamp(Math.round(p.startOffsetMs), -200, 200);
+    if (isFinite(p.preScale)) tuning.preScale = clamp(Math.round(p.preScale), 0, 200);
+    if (isFinite(p.attackMs)) tuning.attackMs = clamp(Math.round(p.attackMs), 0, 50);
+  } else if (bank.name !== lastBankName){
+    /* No saved profile for this bank: start from defaults rather than
+       carrying over the previous bank's tuning. */
+    tuning = { startOffsetMs:TUNING_DEFAULTS.startOffsetMs, preScale:TUNING_DEFAULTS.preScale, attackMs:TUNING_DEFAULTS.attackMs };
+  }
+  var detected = detectBasePitch(bank.entries);
+  lastDetected = detected;
+  bank.detectedMidi = detected ? detected.midi : null;
+  var manualBefore = manualBaseSetBeforeLoad;
+  manualBaseSetBeforeLoad = false;
+  var info;
+  if (manualBefore){
+    info = { kind: "manual", detected: detected };
+    saveProfile();
+    setBaseInfo("手動設定の基準音程 " + noteName(settings.baseNote) + " を優先しました" +
+      (detected ? "（自動検出は " + noteName(Math.round(detected.midi)) + "）" : "") +
+      "。この音源用に保存されます");
+  } else if (hasSavedBase){
+    settings.baseNote = clamp(Math.round(p.baseNote), 36, 84);
+    settings.cents = isFinite(p.cents) ? clamp(Math.round(p.cents), -100, 100) : 0;
+    var effective = settings.baseNote - settings.cents / 100;
+    if (detected && Math.abs(effective - detected.midi) > 1){
+      info = { kind: "savedMismatch", detected: detected };
+      setBaseInfo("保存済みの基準音程 " + noteName(settings.baseNote) +
+        " を復元しましたが、自動検出は " + noteName(Math.round(detected.midi)) +
+        "（約" + Math.round(detected.freq) + "Hz）でした。" +
+        "音程がずれる場合は下のボタンで自動検出に合わせてね。");
+    } else {
+      info = { kind: "saved", detected: detected };
+      setBaseInfo("保存済みの基準音程を復元しました：" + noteName(settings.baseNote) +
+        "（手動で変えると上書き保存されます）");
+    }
+  } else if (detected){
+    settings.baseNote = clamp(Math.round(detected.midi), 36, 84);
+    /* residual detune, rounded to the cents slider's 5-cent step */
+    settings.cents = clamp(Math.round((detected.midi - settings.baseNote) * 100 / 5) * 5, -50, 50);
+    info = { kind: "auto", detected: detected };
+    setBaseInfo("基準音程を自動検出：" + noteName(settings.baseNote) + "（約" +
+      Math.round(detected.freq) + "Hz／" + detected.samples + "音の中央値）");
+  } else {
+    settings.baseNote = 58;
+    settings.cents = 0;
+    info = { kind: "failed", detected: null };
+    setBaseInfo("基準音程を自動検出できませんでした。初期値 A#3 にしています。" +
+      "音程がずれる場合は手動で調整してね。");
+  }
+  syncBaseCentsUI();
+  updateDetectBtn();
+  lastBankName = bank.name;
+  syncTuningUI();
+  return info;
+}
+function populateTestSelect(){
+  var seen = {}, aliases = [];
+  if (bank){
+    var cvEntries = bank.entries.filter(function(e){ return !e.isVCV; });
+    (cvEntries.length ? cvEntries : bank.entries).forEach(function(e){
+      if (e.alias && !seen[e.alias]){ seen[e.alias] = true; aliases.push(e.alias); }
+    });
+  }
+  var defaultAlias = aliases.indexOf("あ") >= 0 ? "あ"
+                   : aliases.indexOf("- あ") >= 0 ? "- あ" : aliases[0];
+  els.testLyric.innerHTML = aliases.length
+    ? aliases.map(function(a){
+        return "<option value='" + esc(a) + "'" + (a === defaultAlias ? " selected" : "") + ">" + esc(a) + "</option>";
+      }).join("")
+    : "<option value=''>音源を読み込むと選べます</option>";
+}
+
+/* ---------- single-note test ---------- */
+function stopTest(){
+  if (testSource){
+    try { testSource.stop(); } catch(e){}
+    try { testSource.disconnect(); } catch(e){}
+    testSource = null;
+  }
+}
+async function playTest(){
+  if (!bank){ setMsg("先に音源zipを読み込んでね。", true); return; }
+  var e = bank.aliasMap.get(els.testLyric.value) || bank.entries[0];
+  if (!e) return;
+  ensureCtx();
+  if (mode === "playing" || mode === "paused"){
+    var pos = clamp(currentPosition(), 0, Math.max(0, scaledTotal()));
+    stopSources();
+    if (actx.state === "suspended") await actx.resume();
+    mode = "idle";
+    startOffset = pos;
+    if (rafId) cancelAnimationFrame(rafId);
+    rafId = null;
+    highlight(-1);
+    updateTransportUI();
+  }
+  await actx.resume();
+  stopTest();
+  /* At the bank's base pitch, with the same per-sample correction as
+     song playback so the test tone matches what a note would sing. */
+  var rate = bank.detectedMidi != null
+    ? Math.pow(2, (settings.baseNote - bank.detectedMidi
+                   - entryPitchDeviation(e) + settings.cents / 100) / 12)
+    : Math.pow(2, settings.cents / 1200);
+  var timing = sampleTiming(e, 100, rate);
+  var src = actx.createBufferSource();
+  src.buffer = e.buffer;
+  src.playbackRate.value = rate;
+  var gain = actx.createGain();
+  gain.connect(master);
+  src.connect(gain);
+  var startAt = actx.currentTime + 0.05;
+  var avail = (timing.srcEnd - timing.srcStart) / rate;
+  var dur = Math.min(Math.max(avail, 0.05), 2);
+  var peak = 0.8 * (settings.normalize ? e.norm : 1);
+  var fadeIn = clamp(tuning.attackMs / 1000, 0.001, 0.05);
+  var fadeOutStart = Math.max(startAt + fadeIn, startAt + dur - 0.06);
+  gain.gain.setValueAtTime(0, startAt);
+  gain.gain.linearRampToValueAtTime(peak, startAt + fadeIn);
+  gain.gain.setValueAtTime(peak, fadeOutStart);
+  gain.gain.linearRampToValueAtTime(0, startAt + dur);
+  src.start(startAt, timing.srcStart);
+  src.stop(startAt + dur + 0.05);
+  testSource = src;
+  src.onended = function(){ if (testSource === src) testSource = null; };
+  els.nowLyric.textContent = parseLyric(e.alias).syllable || e.alias;
+  els.nowNote.textContent = noteName(settings.baseNote);
+  els.nowPos.textContent = "単音テスト中";
+  setMsg("単音テスト「" + e.alias + "」：開始位置 " + fmtSigned(tuning.startOffsetMs, "ms") +
+         "／先行発声 " + tuning.preScale + "%／立ち上がり " + tuning.attackMs + "ms");
+}
+
+
+/* ============================================================
+   ピアノロールエディタ本体
+   再生エンジン（音源zip読み込み・基準音程自動検出・サンプルごとの
+   ピッチ補正・母音ループ・音量そろえ＋リミッター）は上の
+   スマホUTAUプレイヤーと同じものを使う。ここでは project
+   （tick単位の音符列）をエンジンの ust 形式へ変換して渡す。
+   ============================================================ */
+var TICKS = 480;                 // 4分音符 = 480 tick（USTと同じ）
+var BAR_TICKS = TICKS * 4;       // 4/4
+var topNote = 84, botNote = 48;  // C6〜C3（USTが範囲外なら広げる）
+var project = { title: "", tempo: 120, notes: [], defaultVib: { depth: 0, rate: 5.5, start: 45 } };
+var selId = null, nextId = 1;
+var editMode = "move";           // move | draw | erase
+var snapTicks = 240, defLenTicks = 480;
+var pxPerTick = 68 / TICKS, rowH = 30;
+var followPlay = true;
+var playingPid = null;
+var PROJ_KEY = "sumahoutaupianororu:project:v1";
+
+var rollScroll = $("rollScroll"), gridEl = $("grid"), notesLayer = $("notesLayer"),
+    keysEl = $("keys"), rulerEl = $("ruler"), playheadEl = $("playhead");
+
+function sortedNotes(){
+  return project.notes.slice().sort(function(a, b){ return a.start - b.start || a.id - b.id; });
+}
+function findNote(id){
+  for (var i = 0; i < project.notes.length; i++)
+    if (project.notes[i].id === id) return project.notes[i];
+  return null;
+}
+function secPerTick(){ return 60 / project.tempo / TICKS; }
+function totalTicks(){
+  var end = 0;
+  project.notes.forEach(function(n){ end = Math.max(end, n.start + n.length); });
+  return Math.max(BAR_TICKS * 8, Math.ceil((end + 1) / BAR_TICKS) * BAR_TICKS + BAR_TICKS);
+}
+function expandRange(){
+  project.notes.forEach(function(n){
+    if (n.noteNum > topNote) topNote = Math.min(96, n.noteNum);
+    if (n.noteNum < botNote) botNote = Math.max(36, n.noteNum);
+  });
+}
+
+
+/* ---------- 調声（ピッチ・ビブラート） ----------
+   音符ごとの pitch: { scoop, scoopMs, fall, fallMs,
+                      vibDepth, vibRate, vibStart }（セント／ms／Hz／%）
+   vibDepth が未設定（null）の音符は project.defaultVib（全体の既定
+   ビブラート）を使う。0 を明示した音符には既定もかからない。
+   USTから読み込んだ PBS/PBW/PBY/VBR は raw* にそのまま保持して
+   再生・書き出しで再現し、スライダーを触った時点で簡易モデル
+   （しゃくり／フォール／ビブラート）へ切り替える。
+   再生エンジン側は ust ノートの pbs/pbw/pby/vbr を detune の
+   linearRamp と LFO で反映するので、ここではその文字列を作る。 */
+function defaultVib(){
+  var d = project.defaultVib || {};
+  return { depth: clamp(+d.depth || 0, 0, 80),
+           rate: clamp(+d.rate || 5.5, 3, 8),
+           start: clamp(d.start == null ? 45 : +d.start, 0, 90) };
+}
+function effectivePitch(n){
+  var p = (n && n.pitch) || {}, dv = defaultVib();
+  var hasVib = p.vibDepth != null;
+  return {
+    scoop: clamp(+p.scoop || 0, -300, 200),
+    scoopMs: clamp(+p.scoopMs || 140, 40, 400),
+    fall: clamp(+p.fall || 0, -300, 200),
+    fallMs: clamp(+p.fallMs || 160, 40, 400),
+    vibDepth: hasVib ? clamp(+p.vibDepth || 0, 0, 120) : dv.depth,
+    vibRate: hasVib ? clamp(+p.vibRate || 5.5, 3, 8) : dv.rate,
+    vibStart: hasVib ? clamp(p.vibStart == null ? 45 : +p.vibStart, 0, 90) : dv.start,
+    vibExplicit: hasVib,
+    rawPbs: p.rawPbs || "", rawPbw: p.rawPbw || "",
+    rawPby: p.rawPby || "", rawVbr: p.rawVbr || ""
+  };
+}
+function noteDurMs(n){ return n.length * secPerTick() * 1000; }
+function smooth01(x){ x = clamp(x, 0, 1); return x * x * (3 - 2 * x); }
+function rawBendCentsAt(ep, tMs){
+  var pbs = parseFloat(String(ep.rawPbs).split(";")[0]);
+  if (!isFinite(pbs)) pbs = -40;
+  var widths = String(ep.rawPbw).split(",").map(parseFloat).filter(isFinite);
+  var heights = String(ep.rawPby).split(",").map(parseFloat).filter(isFinite);
+  if (!heights.length) return 0;
+  var t = pbs;
+  if (tMs <= t) return heights[0];
+  for (var i = 0; i < widths.length && i + 1 < heights.length; i++){
+    if (tMs <= t + widths[i]){
+      var f = widths[i] > 0 ? (tMs - t) / widths[i] : 1;
+      return heights[i] + (heights[i + 1] - heights[i]) * f;
+    }
+    t += widths[i];
+  }
+  return heights[heights.length - 1];
+}
+function bendCentsAt(ep, tMs, durMs){
+  if (ep.rawPby) return rawBendCentsAt(ep, tMs);
+  var c = 0;
+  var sMs = Math.min(ep.scoopMs, durMs * 0.45);
+  var fMs = Math.min(ep.fallMs, durMs * 0.45);
+  if (ep.scoop && tMs < sMs) c += ep.scoop * (1 - smooth01(tMs / Math.max(1, sMs)));
+  if (ep.fall && tMs > durMs - fMs)
+    c += ep.fall * smooth01((tMs - (durMs - fMs)) / Math.max(1, fMs));
+  return c;
+}
+function vibCentsAt(ep, tMs, durMs){
+  if (!ep.vibDepth) return 0;
+  var startMs = durMs * ep.vibStart / 100, len = durMs - startMs;
+  if (tMs < startMs || len < 80) return 0;
+  var env = clamp(Math.min(1, (tMs - startMs) / Math.max(1, len * 0.2),
+                              (durMs - tMs) / Math.max(1, len * 0.2)), 0, 1);
+  return ep.vibDepth * env * Math.sin(2 * Math.PI * ep.vibRate * (tMs - startMs) / 1000);
+}
+function pitchCentsAt(ep, tMs, durMs){
+  return bendCentsAt(ep, tMs, durMs) + vibCentsAt(ep, tMs, durMs);
+}
+function hasPitch(ep, n){
+  return !!(ep.rawPby || ep.scoop || ep.fall ||
+    (ep.vibDepth > 0 && (ep.vibExplicit || noteDurMs(n) >= 300)));
+}
+/* 音符の調声を UST 形式（PBS/PBW/PBY/VBR）の文字列にする。
+   しゃくり／フォールは滑らかな曲線になるよう細かく刻んだ点列で表す。 */
+function pitchStrings(n){
+  var ep = effectivePitch(n), durMs = noteDurMs(n);
+  var out = { pbs: "", pbw: "", pby: "", vbr: "" };
+  if (ep.rawPby){
+    out.pbs = ep.rawPbs; out.pbw = ep.rawPbw; out.pby = ep.rawPby;
+  } else if (ep.scoop || ep.fall){
+    var pts = [];
+    var sMs = Math.min(ep.scoopMs, durMs * 0.45);
+    var fMs = Math.min(ep.fallMs, durMs * 0.45);
+    var i, steps;
+    if (ep.scoop){
+      pts.push([-60, ep.scoop]);   // 子音の頭からしゃくりを効かせる
+      steps = Math.max(2, Math.round(sMs / 40));
+      for (i = 1; i <= steps; i++)
+        pts.push([sMs * i / steps, ep.scoop * (1 - smooth01(i / steps))]);
+    } else {
+      pts.push([0, 0]);
+    }
+    if (ep.fall){
+      var fStart = durMs - fMs;
+      if (fStart > pts[pts.length - 1][0] + 1) pts.push([fStart, 0]);
+      steps = Math.max(2, Math.round(fMs / 40));
+      for (i = 1; i <= steps; i++)
+        pts.push([fStart + fMs * i / steps, ep.fall * smooth01(i / steps)]);
+    }
+    var widths = [], heights = [];
+    pts.forEach(function(pt, idx){
+      if (idx > 0) widths.push(Math.max(1, Math.round(pt[0] - pts[idx - 1][0])));
+      heights.push(Math.round(pt[1]));
+    });
+    out.pbs = String(Math.round(pts[0][0]));
+    out.pbw = widths.join(",");
+    out.pby = heights.join(",");
+  }
+  if (ep.rawVbr){
+    out.vbr = ep.rawVbr;
+  } else if (ep.vibDepth > 0 && (ep.vibExplicit || durMs >= 300)){
+    out.vbr = [clamp(Math.round(100 - ep.vibStart), 5, 100),
+               Math.round(1000 / ep.vibRate), Math.round(ep.vibDepth),
+               20, 20, 0, 0].join(",");
+  }
+  return out;
+}
+/* UST のピッチ情報を簡易モデルへ近似しつつ、生の文字列も保持する */
+function pitchFromUst(n){
+  if (!n.pby && !n.vbr) return null;
+  var p = {}, durMs = n.length / 480 * 60 / (n.tempo || 120) * 1000;
+  if (n.pby){
+    p.rawPbs = n.pbs || ""; p.rawPbw = n.pbw || ""; p.rawPby = n.pby;
+    var pbs = parseFloat(String(n.pbs).split(";")[0]);
+    if (!isFinite(pbs)) pbs = -40;
+    var widths = String(n.pbw).split(",").map(parseFloat).filter(isFinite);
+    var heights = String(n.pby).split(",").map(parseFloat).filter(isFinite);
+    var times = [pbs];
+    widths.forEach(function(w){ times.push(times[times.length - 1] + w); });
+    p.scoop = clamp(Math.round((heights[0] || 0) / 10) * 10, -300, 200);
+    p.scoopMs = 140;
+    if (p.scoop){
+      for (var i = 1; i < heights.length; i++)
+        if (Math.abs(heights[i]) < 10){ p.scoopMs = clamp(Math.round(times[i] / 10) * 10, 40, 400); break; }
+    }
+    var last = heights[heights.length - 1] || 0;
+    p.fall = Math.abs(last) >= 10 ? clamp(Math.round(last / 10) * 10, -300, 200) : 0;
+    p.fallMs = 160;
+    if (p.fall){
+      for (var j = heights.length - 2; j >= 0; j--)
+        if (Math.abs(heights[j]) < 10){
+          p.fallMs = clamp(Math.round((durMs - times[j]) / 10) * 10, 40, 400); break;
+        }
+    }
+  }
+  if (n.vbr){
+    p.rawVbr = n.vbr;
+    var v = String(n.vbr).split(",").map(parseFloat);
+    p.vibStart = clamp(Math.round((100 - (isFinite(v[0]) ? v[0] : 65)) / 5) * 5, 0, 90);
+    p.vibRate = clamp(Math.round(1000 / (v[1] > 0 ? v[1] : 182) * 10) / 10, 3, 8);
+    p.vibDepth = clamp(Math.round((v[2] || 0) / 5) * 5, 0, 120);
+  }
+  return p;
+}
+function sanitizePitch(p){
+  if (!p || typeof p !== "object") return undefined;
+  var out = {}, any = false;
+  ["scoop","scoopMs","fall","fallMs","vibDepth","vibRate","vibStart"].forEach(function(k){
+    if (p[k] != null && isFinite(+p[k])){ out[k] = +p[k]; any = true; }
+  });
+  ["rawPbs","rawPbw","rawPby","rawVbr"].forEach(function(k){
+    if (typeof p[k] === "string" && p[k]){ out[k] = p[k].slice(0, 600); any = true; }
+  });
+  return any ? out : undefined;
+}
+function sanitizeDefaultVib(d){
+  if (!d || typeof d !== "object") return { depth: 0, rate: 5.5, start: 45 };
+  return { depth: clamp(+d.depth || 0, 0, 80),
+           rate: clamp(+d.rate || 5.5, 3, 8),
+           start: clamp(d.start == null ? 45 : +d.start, 0, 90) };
+}
+
+/* ---------- project -> ust 変換 ---------- */
+function rebuildUst(){
+  expandRange();
+  var spt = secPerTick(), cursor = 0, out = [];
+  sortedNotes().forEach(function(n){
+    if (n.start > cursor){
+      out.push({ lyric:"R", noteNum:60, length:n.start - cursor, tempo:project.tempo,
+                 start:cursor * spt, dur:(n.start - cursor) * spt,
+                 velocity:100, intensity:100, pbs:"", pbw:"", pby:"", vbr:"",
+                 entry:null, missing:false, rest:true, pid:null });
+      cursor = n.start;
+    }
+    var ps = pitchStrings(n);
+    out.push({ lyric:n.lyric || "あ", noteNum:n.noteNum, length:n.length, tempo:project.tempo,
+               start:n.start * spt, dur:n.length * spt,
+               velocity:100, intensity:100,
+               pbs:ps.pbs, pbw:ps.pbw, pby:ps.pby, vbr:ps.vbr,
+               entry:null, missing:false, rest:false, pid:n.id });
+    cursor = Math.max(cursor, n.start + n.length);
+  });
+  ust = { name: project.title || "無題", projectName: project.title,
+          tempo: project.tempo, notes: out, total: cursor * spt };
+}
+
+/* エンジンの refreshNotes を置き換え: サンプル解決＋ピアノロール描画 */
+function refreshNotes(){
+  if (!ust) rebuildUst();
+  var prev = null, prevVowel = null, missingSet = {}, matched = 0, singable = 0;
+  ust.notes.forEach(function(n){
+    n.rest = isRest(n.lyric);
+    n.syllable = parseLyric(n.lyric).syllable;
+    n.entry = n.rest ? null : resolveEntry(n.lyric, prev, prevVowel);
+    n.extension = (n.lyric === "ー" || n.lyric === "-");
+    n.prefix = (n.entry && n.entry.isVCV && !n.extension) ? n.entry.prefix : null;
+    if (n.rest){ prev = null; prevVowel = null; }
+    else {
+      singable++;
+      if (n.entry){ matched++; prev = n.entry; }
+      else { n.missing = true; missingSet[n.lyric] = true; }
+      var v = lyricVowel(n.lyric);
+      if (v !== undefined) prevVowel = v;
+    }
+    if (n.entry) n.missing = false;
+  });
+  var missingList = Object.keys(missingSet);
+  els.notesSum.textContent = project.notes.length
+    ? "音符 " + project.notes.length + "個／長さ " + fmtTime(ust.total) +
+      (bank ? "／" + bank.typeLabel + "音源で音源あり " + matched + " / " + singable
+            : useSynth ? "／仮の音で再生" : "／音源未読み込み")
+    : "音符がまだありません。空いているところをタップすると音符が置けます。";
+  if (bank && !useSynth && missingList.length){
+    els.missingWarn.textContent =
+      "音源に見つからない歌詞（無音になります）：" + missingList.join("、") +
+      "。歌詞の表記が単独音音源と合っているか確認してね（単独音のみ対応です）。";
+    els.missingWarn.className = "warn show";
+  } else {
+    els.missingWarn.className = "warn";
+  }
+  renderNotes();
+  updateSelInfo();
+  updateTransportUI();
+  warmScheduleCachesAsync();
+}
+
+function ready(){
+  if (!project.notes.length) return "先に音符を置いてね（空きをタップで置けます）。";
+  if (!bank && !useSynth) return "先に単独音音源zipを読み込むか、「仮の音」をオンにしてね。";
+  return "";
+}
+
+/* ---------- 履歴（元に戻す／やり直す） ---------- */
+var historyStack = [], historyIdx = -1;
+function snapshot(){ return JSON.stringify(project); }
+function recordHistory(){
+  var s = snapshot();
+  if (historyStack[historyIdx] === s) return;
+  historyStack = historyStack.slice(0, historyIdx + 1);
+  historyStack.push(s);
+  if (historyStack.length > 80) historyStack.shift();
+  historyIdx = historyStack.length - 1;
+  syncUndoBtns();
+}
+function syncUndoBtns(){
+  $("undoBtn").disabled = historyIdx <= 0;
+  $("redoBtn").disabled = historyIdx >= historyStack.length - 1;
+}
+function restoreHistory(idx){
+  if (idx < 0 || idx >= historyStack.length) return;
+  historyIdx = idx;
+  project = JSON.parse(historyStack[idx]);
+  nextId = 1;
+  project.notes.forEach(function(n){ nextId = Math.max(nextId, n.id + 1); });
+  if (!findNote(selId)) selId = null;
+  syncProjectUI();
+  rebuildUst(); renderGrid(); refreshNotes(); autosave(); syncUndoBtns();
+}
+
+/* ---------- 保存（localStorage） ---------- */
+function autosave(){
+  try { localStorage.setItem(PROJ_KEY, snapshot()); } catch(e){}
+}
+function loadSavedProject(){
+  try {
+    var raw = localStorage.getItem(PROJ_KEY);
+    if (!raw) return null;
+    var p = JSON.parse(raw);
+    if (!p || !Array.isArray(p.notes)) return null;
+    return p;
+  } catch(e){ return null; }
+}
+function normalizeProject(p){
+  project = {
+    title: String(p.title || ""),
+    tempo: clamp(Math.round(p.tempo) || 120, 30, 300),
+    defaultVib: sanitizeDefaultVib(p.defaultVib),
+    notes: (p.notes || []).filter(function(n){
+      return n && isFinite(n.start) && isFinite(n.length) && isFinite(n.noteNum);
+    }).map(function(n){
+      var note = { id: n.id || nextId++, lyric: String(n.lyric || "あ"),
+               noteNum: clamp(Math.round(n.noteNum), 24, 108),
+               start: Math.max(0, Math.round(n.start)),
+               length: Math.max(30, Math.round(n.length)) };
+      var pitch = sanitizePitch(n.pitch);
+      if (pitch) note.pitch = pitch;
+      return note;
+    })
+  };
+  nextId = 1;
+  project.notes.forEach(function(n){ nextId = Math.max(nextId, n.id + 1); });
+  selId = null;
+  resolveOverlaps(null);
+}
+
+/* 重なり解消: active があれば active を優先して他を削る */
+function resolveOverlaps(active){
+  if (active){
+    var a0 = active.start, a1 = active.start + active.length;
+    project.notes = project.notes.filter(function(n){
+      if (n === active) return true;
+      var b0 = n.start, b1 = n.start + n.length;
+      if (b1 <= a0 || b0 >= a1) return true;
+      if (b0 < a0 && b1 > a1){ n.length = a0 - b0; return n.length >= 30; }
+      if (b0 < a0){ n.length = a0 - b0; return n.length >= 30; }
+      if (b1 > a1){ n.length = b1 - a1; n.start = a1; return n.length >= 30; }
+      return false;
+    });
+  }
+  var sorted = sortedNotes(), out = [], cursor = 0;
+  sorted.forEach(function(n){
+    if (n.start < cursor){
+      n.length -= (cursor - n.start);
+      n.start = cursor;
+    }
+    if (n.length >= 30){ out.push(n); cursor = n.start + n.length; }
+  });
+  project.notes = out;
+}
+
+function commit(active){
+  resolveOverlaps(active || null);
+  rebuildUst();
+  renderGrid();
+  refreshNotes();
+  recordHistory();
+  autosave();
+}
+
+/* ---------- 描画 ---------- */
+var BLACK = {1:1, 3:1, 6:1, 8:1, 10:1};
+function renderGrid(){
+  var rows = topNote - botNote + 1;
+  var w = Math.round(totalTicks() * pxPerTick), h = rows * rowH;
+  gridEl.style.width = w + "px";
+  gridEl.style.height = h + "px";
+  var barPx = BAR_TICKS * pxPerTick, beatPx = TICKS * pxPerTick;
+  gridEl.style.backgroundImage =
+    "linear-gradient(to right, rgba(160,180,255,.55) 1px, transparent 1px)," +
+    "linear-gradient(to right, rgba(120,145,220,.22) 1px, transparent 1px)";
+  gridEl.style.backgroundSize = barPx + "px 100%, " + beatPx + "px 100%";
+  /* 行（黒鍵の帯・Cのライン） */
+  var old = gridEl.querySelectorAll(".rowbg");
+  old.forEach(function(el){ el.remove(); });
+  var frag = document.createDocumentFragment();
+  for (var n = topNote; n >= botNote; n--){
+    var d = document.createElement("div");
+    d.className = "rowbg";
+    var pc = ((n % 12) + 12) % 12;
+    d.style.cssText = "position:absolute;left:0;right:0;top:" + ((topNote - n) * rowH) +
+      "px;height:" + rowH + "px;pointer-events:none;" +
+      (BLACK[pc] ? "background:rgba(0,0,0,.28);" : "") +
+      "border-bottom:1px solid " + (pc === 0 ? "rgba(255,215,94,.45)" : "rgba(90,115,190,.18)") + ";";
+    frag.appendChild(d);
+  }
+  gridEl.insertBefore(frag, notesLayer);
+  /* 鍵盤 */
+  var kh = "";
+  for (var k = topNote; k >= botNote; k--){
+    var pc2 = ((k % 12) + 12) % 12;
+    kh += "<div class='key" + (BLACK[pc2] ? " black" : "") + (pc2 === 0 ? " c" : "") +
+      "' data-note='" + k + "' style='height:" + rowH + "px'>" +
+      (pc2 === 0 || rowH >= 34 ? noteName(k) : "") + "</div>";
+  }
+  keysEl.innerHTML = kh;
+  /* 小節ルーラー */
+  var bars = Math.round(totalTicks() / BAR_TICKS), rh = "";
+  for (var b = 0; b < bars; b++){
+    rh += "<div class='bar' style='left:" + Math.round(b * barPx) + "px;width:" +
+      Math.round(barPx) + "px'>" + (b + 1) + "</div>";
+  }
+  rulerEl.innerHTML = rh;
+  rulerEl.style.width = w + "px";
+  syncScrollPanes();
+  renderNotes();
+  positionPlayhead(currentPosition());
+}
+function renderNotes(){
+  var missingByPid = {};
+  if (ust) ust.notes.forEach(function(n){ if (n.pid != null && n.missing && bank && !useSynth) missingByPid[n.pid] = true; });
+  var html = "";
+  sortedNotes().forEach(function(n){
+    var left = n.start * pxPerTick, width = Math.max(14, n.length * pxPerTick - 2);
+    var top = (topNote - n.noteNum) * rowH + 2;
+    html += "<div class='note" + (n.id === selId ? " sel" : "") +
+      (missingByPid[n.id] ? " missing" : "") + (n.id === playingPid ? " playing" : "") +
+      "' data-id='" + n.id + "' role='button' aria-label='" + esc(n.lyric) + " " + noteName(n.noteNum) +
+      "' style='left:" + left + "px;top:" + top + "px;width:" + width + "px;height:" +
+      (rowH - 4) + "px'>" + esc(n.lyric) + "<span class='grip'></span></div>";
+  });
+  notesLayer.innerHTML = html;
+  renderPitchCurves();
+}
+/* ピアノロール上にピッチ曲線（しゃくり／フォール／ビブラート）を描く。
+   縦1行 = 1半音なので、セントをそのまま行高に換算する。 */
+function renderPitchCurves(){
+  var svg = $("pitchLayer");
+  if (!svg) return;
+  var w = Math.round(totalTicks() * pxPerTick), h = (topNote - botNote + 1) * rowH;
+  svg.setAttribute("viewBox", "0 0 " + w + " " + h);
+  svg.setAttribute("width", w);
+  svg.setAttribute("height", h);
+  var paths = "";
+  sortedNotes().forEach(function(n){
+    var ep = effectivePitch(n), durMs = noteDurMs(n);
+    if (!hasPitch(ep, n)) return;
+    var x0 = n.start * pxPerTick, width = Math.max(8, n.length * pxPerTick - 2);
+    var cy = (topNote - n.noteNum) * rowH + rowH / 2;
+    var steps = clamp(Math.round(width / 6), 10, 90), d = "";
+    for (var i = 0; i <= steps; i++){
+      var frac = i / steps;
+      var cents = pitchCentsAt(ep, frac * durMs, durMs);
+      d += (i ? "L" : "M") + (x0 + frac * width).toFixed(1) + " " +
+           (cy - cents / 100 * rowH).toFixed(1);
+    }
+    var sel = n.id === selId;
+    paths += "<path d='" + d + "' fill='none' stroke='" +
+      (sel ? "#fff3b0" : "rgba(255,158,207,.9)") + "' stroke-width='" +
+      (sel ? 2.6 : 1.8) + "' stroke-linecap='round'/>";
+  });
+  svg.innerHTML = paths;
+}
+function syncScrollPanes(){
+  keysEl.style.transform = "translateY(" + (-rollScroll.scrollTop) + "px)";
+  rulerEl.style.transform = "translateX(" + (-rollScroll.scrollLeft) + "px)";
+}
+rollScroll.addEventListener("scroll", syncScrollPanes, { passive: true });
+
+function positionPlayhead(posSec){
+  if (!ust || !ust.total){ playheadEl.style.display = "none"; return; }
+  var ticks = posSec / secPerTick();
+  playheadEl.style.left = (ticks * pxPerTick) + "px";
+  playheadEl.style.display = (mode !== "idle" || posSec > 0.001) ? "block" : "none";
+}
+
+/* ---------- トランスポート表示（エンジンの置き換え） ---------- */
+function updateTransportUI(){
+  var playing = mode === "playing";
+  els.playIcon.style.display = playing ? "none" : "";
+  els.pauseIcon.style.display = playing ? "" : "none";
+  els.playBtn.setAttribute("aria-label", playing ? "一時停止" : "再生");
+  var total = scaledTotal();
+  els.seek.max = total > 0 ? total : 0;
+  els.timeTotal.textContent = fmtTime(total);
+  if (mode === "idle"){
+    els.timeCur.textContent = fmtTime(startOffset);
+    if (!seekDragging) els.seek.value = startOffset;
+    positionPlayhead(startOffset);
+    if (startOffset === 0){
+      els.nowLyric.textContent = "♪";
+      els.nowNote.textContent = "—";
+      els.nowPos.textContent = project.notes.length
+        ? (bank || useSynth ? "再生ボタンで歌い始めます" : "音源zipを読み込むと再生できます")
+        : "音符を置いて再生できます";
+    }
+  }
+}
+function highlight(idx){
+  var pid = (idx >= 0 && ust && ust.notes[idx]) ? ust.notes[idx].pid : null;
+  if (pid !== playingPid){ playingPid = pid; renderNotes(); }
+}
+function updateProgress(pos){
+  if (!seekDragging) els.seek.value = pos;
+  els.timeCur.textContent = fmtTime(pos);
+  positionPlayhead(pos);
+  if (followPlay && mode === "playing"){
+    var x = (pos / secPerTick()) * pxPerTick;
+    var viewL = rollScroll.scrollLeft, viewR = viewL + rollScroll.clientWidth;
+    if (x < viewL + 30 || x > viewR - 90) rollScroll.scrollLeft = Math.max(0, x - 90);
+  }
+  if (!ust) return;
+  var idx = -1;
+  for (var i = 0; i < ust.notes.length; i++){
+    var n = ust.notes[i];
+    if (pos >= n.start && pos < n.start + n.dur){ idx = i; break; }
+  }
+  if (idx !== curIndex){
+    curIndex = idx;
+    highlight(idx);
+    if (idx >= 0){
+      var note = ust.notes[idx];
+      els.nowLyric.textContent = note.rest ? "休" : (note.syllable || note.lyric);
+      els.nowNote.textContent = note.rest ? "休符" : noteName(note.noteNum + settings.transpose);
+      els.nowPos.textContent = note.rest ? "休符" :
+        (note.missing && bank && !useSynth ? "音源なし" : "再生中");
+    }
+  }
+}
+
+/* ---------- 選択・歌詞 ---------- */
+function selectNote(id, focusLyric){
+  selId = id;
+  renderNotes();
+  updateSelInfo();
+  if (focusLyric){
+    var inp = $("lyricInput");
+    inp.focus(); inp.select();
+  }
+}
+function updateSelInfo(){
+  var n = findNote(selId);
+  var inp = $("lyricInput");
+  if (document.activeElement !== inp) inp.value = n ? n.lyric : "";
+  $("selInfo").textContent = n
+    ? "選択中：「" + n.lyric + "」 " + noteName(n.noteNum) + "／" +
+      (Math.floor(n.start / BAR_TICKS) + 1) + "小節目／長さ " + (n.length / TICKS) + "拍"
+    : "音符を選ぶとここに表示されます。";
+  $("delBtn").disabled = !n;
+  syncPitchUI();
+}
+function stepSelection(dir){
+  var notes = sortedNotes();
+  if (!notes.length) return;
+  var i = notes.findIndex(function(n){ return n.id === selId; });
+  i = i < 0 ? (dir > 0 ? 0 : notes.length - 1) : clamp(i + dir, 0, notes.length - 1);
+  selectNote(notes[i].id, true);
+  previewNote(notes[i].noteNum, notes[i].lyric, notes[i]);
+}
+
+/* ---------- 試聴 ---------- */
+function previewNote(noteNum, lyric, projNote){
+  try {
+    ensureCtx();
+    if (actx.state === "suspended") actx.resume();
+    stopTest();
+    var e = (bank && !useSynth) ? resolveEntry(lyric || "あ", null, null) : null;
+    var startAt = actx.currentTime + 0.03;
+    var gain = actx.createGain();
+    gain.connect(master);
+    if (e){
+      var rate = noteRate({ noteNum: noteNum }, e);
+      var timing = sampleTiming(e, 100, rate);
+      var src = actx.createBufferSource();
+      src.buffer = e.buffer;
+      src.playbackRate.value = rate;
+      src.connect(gain);
+      var dur = Math.min(Math.max((timing.srcEnd - timing.srcStart) / rate, 0.1), 0.9);
+      if (projNote) dur = clamp(noteDurMs(projNote) / 1000, 0.5, 1.6);
+      var peak = 0.8 * (settings.normalize ? e.norm : 1);
+      gain.gain.setValueAtTime(0, startAt);
+      gain.gain.linearRampToValueAtTime(peak, startAt + 0.01);
+      gain.gain.setValueAtTime(peak, startAt + Math.max(0.02, dur - 0.08));
+      gain.gain.linearRampToValueAtTime(0, startAt + dur);
+      if (projNote){
+        var ps = pitchStrings(projNote), collect = [];
+        applyPitchCurve(actx, src.detune,
+          { pbs: ps.pbs, pbw: ps.pbw, pby: ps.pby, vbr: ps.vbr },
+          startAt + timing.prePlay,
+          startAt + timing.prePlay + noteDurMs(projNote) / 1000, collect);
+      }
+      src.start(startAt, timing.srcStart);
+      src.stop(startAt + dur + 0.05);
+      testSource = src;
+    } else {
+      var osc = actx.createOscillator();
+      osc.type = "sawtooth";
+      osc.frequency.value = 440 * Math.pow(2, (noteNum + settings.transpose - 69) / 12);
+      var filt = actx.createBiquadFilter();
+      filt.type = "lowpass"; filt.frequency.value = 1100;
+      osc.connect(filt); filt.connect(gain);
+      var sdur = projNote ? clamp(noteDurMs(projNote) / 1000, 0.5, 1.6) : 0.6;
+      gain.gain.setValueAtTime(0, startAt);
+      gain.gain.linearRampToValueAtTime(0.14, startAt + 0.03);
+      gain.gain.setValueAtTime(0.14, startAt + Math.max(0.05, sdur - 0.15));
+      gain.gain.linearRampToValueAtTime(0, startAt + sdur);
+      if (projNote){
+        var ps2 = pitchStrings(projNote), collect2 = [];
+        applyPitchCurve(actx, osc.detune,
+          { pbs: ps2.pbs, pbw: ps2.pbw, pby: ps2.pby, vbr: ps2.vbr },
+          startAt, startAt + noteDurMs(projNote) / 1000, collect2);
+      }
+      osc.start(startAt); osc.stop(startAt + sdur + 0.05);
+      testSource = osc;
+    }
+  } catch(err){}
+}
+
+/* ---------- ピアノロール操作 ---------- */
+function gridPos(e){
+  var r = gridEl.getBoundingClientRect();
+  return { x: e.clientX - r.left, y: e.clientY - r.top };
+}
+function tickAt(x, snapIt){
+  var t = x / pxPerTick;
+  if (snapIt) t = Math.round(t / snapTicks) * snapTicks;
+  return Math.max(0, t);
+}
+function pitchAt(y){
+  return clamp(topNote - Math.floor(y / rowH), botNote, topNote);
+}
+function addNote(start, noteNum, length){
+  var lyric = "あ";
+  var sel = findNote(selId);
+  if (sel) lyric = sel.lyric;
+  var n = { id: nextId++, lyric: lyric, noteNum: noteNum, start: start, length: length };
+  project.notes.push(n);
+  selId = n.id;
+  return n;
+}
+function deleteNote(id){
+  project.notes = project.notes.filter(function(n){ return n.id !== id; });
+  if (selId === id) selId = null;
+  commit(null);
+}
+
+var drag = null, tapCand = null, lastTap = { id: null, time: 0 };
+var pinch = null;
+var activePointers = new Map();
+
+gridEl.addEventListener("pointerdown", function(e){
+  activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (activePointers.size === 2){
+    var pts = Array.from(activePointers.values());
+    pinch = { dist: Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y),
+              px: pxPerTick, row: rowH,
+              scrollL: rollScroll.scrollLeft, scrollT: rollScroll.scrollTop };
+    drag = null; tapCand = null;
+    return;
+  }
+  if (e.pointerType === "mouse" && e.button !== 0) return;
+  var pos = gridPos(e);
+  var noteEl = e.target.closest ? e.target.closest(".note") : null;
+  if (noteEl){
+    var id = parseInt(noteEl.getAttribute("data-id"), 10);
+    var n = findNote(id);
+    if (!n) return;
+    if (editMode === "erase"){ deleteNote(id); setMsg("音符を消したよ。"); return; }
+    var rect = noteEl.getBoundingClientRect();
+    var isGrip = (e.clientX > rect.right - 20);
+    selId = id;
+    drag = { type: isGrip ? "resize" : "move", id: id,
+             startX: e.clientX, startY: e.clientY,
+             origStart: n.start, origLen: n.length, origPitch: n.noteNum,
+             moved: false };
+    try { gridEl.setPointerCapture(e.pointerId); } catch(err){}
+    renderNotes(); updateSelInfo();
+    e.preventDefault();
+    return;
+  }
+  /* 空き */
+  var tick = tickAt(pos.x, true), pitch = pitchAt(pos.y);
+  if (editMode === "draw"){
+    var nn = addNote(tick, pitch, snapTicks);
+    drag = { type: "draw", id: nn.id, startX: e.clientX, startY: e.clientY,
+             origStart: tick, origLen: snapTicks, origPitch: pitch, moved: true };
+    try { gridEl.setPointerCapture(e.pointerId); } catch(err){}
+    resolveOverlaps(nn); rebuildUst(); renderGrid(); refreshNotes();
+    previewNote(pitch, nn.lyric);
+    e.preventDefault();
+  } else if (editMode === "move"){
+    tapCand = { x: e.clientX, y: e.clientY, tick: tick, pitch: pitch, time: Date.now() };
+  }
+});
+gridEl.addEventListener("pointermove", function(e){
+  if (activePointers.has(e.pointerId))
+    activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (pinch && activePointers.size === 2){
+    var pts = Array.from(activePointers.values());
+    var dist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
+    if (pinch.dist > 0){
+      var scale = dist / pinch.dist;
+      setZoom(pinch.px * scale, pinch.row * Math.sqrt(scale), true);
+    }
+    return;
+  }
+  if (!drag) return;
+  var n = findNote(drag.id);
+  if (!n){ drag = null; return; }
+  var dx = e.clientX - drag.startX, dy = e.clientY - drag.startY;
+  if (Math.abs(dx) > 4 || Math.abs(dy) > 4) drag.moved = true;
+  if (drag.type === "move"){
+    n.start = Math.max(0, Math.round((drag.origStart + dx / pxPerTick) / snapTicks) * snapTicks);
+    n.noteNum = clamp(drag.origPitch - Math.round(dy / rowH), botNote, topNote);
+  } else { /* resize / draw */
+    var endTick = drag.origStart + drag.origLen + dx / pxPerTick;
+    n.length = Math.max(snapTicks, Math.round(endTick / snapTicks) * snapTicks - n.start);
+    if (drag.type === "draw")
+      n.noteNum = clamp(drag.origPitch - Math.round(dy / rowH), botNote, topNote);
+  }
+  renderNotes(); updateSelInfo();
+});
+function endPointer(e){
+  activePointers.delete(e.pointerId);
+  if (activePointers.size < 2) pinch = null;
+  if (drag){
+    var n = findNote(drag.id);
+    var wasMoved = drag.moved, type = drag.type;
+    drag = null;
+    if (n){
+      if (!wasMoved && type === "move"){
+        var now = Date.now();
+        if (lastTap.id === n.id && now - lastTap.time < 380){
+          lastTap = { id: null, time: 0 };
+          deleteNote(n.id);
+          setMsg("音符を消したよ。");
+          return;
+        }
+        lastTap = { id: n.id, time: now };
+        previewNote(n.noteNum, n.lyric, n);
+        renderNotes(); updateSelInfo();
+        return;
+      }
+      commit(n);
+      previewNote(n.noteNum, n.lyric, n);
+    }
+    return;
+  }
+  if (tapCand && e.type === "pointerup"){
+    var movedPx = Math.hypot(e.clientX - tapCand.x, e.clientY - tapCand.y);
+    if (movedPx < 12 && Date.now() - tapCand.time < 600){
+      var nn = addNote(tapCand.tick, tapCand.pitch, defLenTicks);
+      commit(nn);
+      previewNote(nn.noteNum, nn.lyric, nn);
+    }
+    tapCand = null;
+  }
+}
+gridEl.addEventListener("pointerup", endPointer);
+gridEl.addEventListener("pointercancel", function(e){
+  activePointers.delete(e.pointerId);
+  if (activePointers.size < 2) pinch = null;
+  tapCand = null;
+  if (drag){ var n = findNote(drag.id); drag = null; if (n) commit(n); }
+});
+keysEl.addEventListener("pointerdown", function(e){
+  var k = e.target.closest ? e.target.closest(".key") : null;
+  if (!k) return;
+  var sel = findNote(selId);
+  previewNote(parseInt(k.getAttribute("data-note"), 10), sel ? sel.lyric : "あ", sel);
+});
+
+/* ---------- ズーム ---------- */
+function setZoom(newPx, newRow, keepScroll){
+  var centerTick = (rollScroll.scrollLeft + rollScroll.clientWidth / 2) / pxPerTick;
+  var centerRow = (rollScroll.scrollTop + rollScroll.clientHeight / 2) / rowH;
+  pxPerTick = clamp(newPx, 22 / TICKS, 220 / TICKS);
+  rowH = clamp(Math.round(newRow), 20, 46);
+  renderGrid();
+  if (!keepScroll){
+    rollScroll.scrollLeft = Math.max(0, centerTick * pxPerTick - rollScroll.clientWidth / 2);
+    rollScroll.scrollTop = Math.max(0, centerRow * rowH - rollScroll.clientHeight / 2);
+  }
+  syncScrollPanes();
+}
+
+/* ---------- 歌詞の分割（まとめて割り当て） ---------- */
+function splitSyllables(text){
+  var out = [];
+  String(text).split(/[\s　、,。]+/).forEach(function(token){
+    if (!token) return;
+    if (/^[a-zA-Z]+$/.test(token)){
+      var s = token.toLowerCase(), i = 0;
+      while (i < s.length){
+        var hit = null;
+        for (var len = Math.min(3, s.length - i); len >= 1; len--){
+          if (ROMAJI[s.substr(i, len)]){ hit = s.substr(i, len); break; }
+        }
+        if (!hit){ i++; continue; }
+        out.push(ROMAJI[hit]);
+        i += hit.length;
+      }
+      return;
+    }
+    var chars = Array.from(token);
+    for (var j = 0; j < chars.length; j++){
+      var c = chars[j];
+      if ("ゃゅょぁぃぅぇぉゎ".indexOf(c) >= 0 && out.length){
+        out[out.length - 1] += c;
+      } else {
+        out.push(c);
+      }
+    }
+  });
+  return out;
+}
+
+/* ---------- UST 読み込み（エンジンの setUst を置き換え） ---------- */
+function setUst(parsed){
+  stopPlayback(true);
+  var tick = 0, notes = [], vcvLyrics = 0;
+  parsed.notes.forEach(function(n){
+    var len = Math.max(30, Math.round(n.length));
+    if (!isRest(n.lyric)){
+      var p = parseLyric(n.lyric);
+      if (p.prefix) vcvLyrics++;
+      var note = { id: nextId++, lyric: p.syllable || "あ",
+                   noteNum: clamp(Math.round(n.noteNum), 24, 108),
+                   start: tick, length: len };
+      var pitch = pitchFromUst(n);
+      if (pitch) note.pitch = pitch;
+      notes.push(note);
+    }
+    tick += len;
+  });
+  project = { title: parsed.projectName || String(parsed.name || "").replace(/\.ust$/i, ""),
+              tempo: clamp(Math.round(parsed.tempo) || 120, 30, 300), notes: notes,
+              defaultVib: { depth: 0, rate: 5.5, start: 45 } };
+  selId = null;
+  topNote = 84; botNote = 48;
+  syncProjectUI();
+  commit(null);
+  els.ustBtn.classList.add("loaded");
+  els.ustBtnText.textContent = "別のUSTを読み込む";
+  els.ustStatus.innerHTML =
+    "<span class='name'>" + esc(project.title || parsed.name) + "</span><br>" +
+    "<span class='ok'>読み込み完了</span>：音符 " + notes.length + "個／テンポ " + project.tempo +
+    (notes.some(function(n){ return !!n.pitch; })
+      ? "／調声（ピッチ・ビブラート）付き " +
+        notes.filter(function(n){ return !!n.pitch; }).length + "個" : "") +
+    (vcvLyrics ? "<br><span class='err'>連続音表記（VCV）の歌詞が " + vcvLyrics +
+      "個あります。単独音のみ対応のため、単独音の歌詞として表示しています（連続音としては再生されません）。</span>" : "");
+  rollScroll.scrollLeft = 0;
+  centerPitch(notes.length ? notes[0].noteNum : 60);
+}
+function centerPitch(noteNum){
+  var y = (topNote - noteNum) * rowH;
+  rollScroll.scrollTop = clamp(y - rollScroll.clientHeight / 2, 0,
+    Math.max(0, gridEl.offsetHeight - rollScroll.clientHeight));
+  syncScrollPanes();
+}
+
+/* ---------- UST 書き出し ---------- */
+var sjisMap = null;
+function encodeSJIS(text){
+  try {
+    if (!sjisMap){
+      sjisMap = {};
+      var dec = new TextDecoder("shift_jis");
+      var leads = [];
+      var a, b;
+      for (a = 0x81; a <= 0x9F; a++) leads.push(a);
+      for (a = 0xE0; a <= 0xFC; a++) leads.push(a);
+      leads.forEach(function(lead){
+        for (b = 0x40; b <= 0xFC; b++){
+          if (b === 0x7F) continue;
+          var ch = dec.decode(new Uint8Array([lead, b]));
+          if (ch.length === 1 && ch !== "�" && !(ch in sjisMap))
+            sjisMap[ch] = [lead, b];
+        }
+      });
+      for (a = 0xA1; a <= 0xDF; a++){
+        var hw = dec.decode(new Uint8Array([a]));
+        if (hw.length === 1 && !(hw in sjisMap)) sjisMap[hw] = [a];
+      }
+    }
+    var bytes = [];
+    for (var i = 0; i < text.length; i++){
+      var c = text[i], code = text.charCodeAt(i);
+      if (code < 0x80){ bytes.push(code); continue; }
+      var m = sjisMap[c];
+      if (!m) return null;
+      bytes.push(m[0]);
+      if (m.length > 1) bytes.push(m[1]);
+    }
+    return new Uint8Array(bytes);
+  } catch(e){ return null; }
+}
+function buildUstText(){
+  var lines = [];
+  lines.push("[#VERSION]");
+  lines.push("UST Version1.2");
+  lines.push("[#SETTING]");
+  lines.push("Tempo=" + project.tempo.toFixed(2));
+  lines.push("Tracks=1");
+  lines.push("ProjectName=" + (project.title || "無題"));
+  lines.push("VoiceDir=");
+  lines.push("OutFile=" + (project.title || "song") + ".wav");
+  lines.push("CacheDir=" + (project.title || "song") + ".cache");
+  lines.push("Tool1=スマホUTAUピアノロール");
+  lines.push("Mode2=True");
+  var cursor = 0, idx = 0;
+  function pushNote(length, lyric, noteNum, ps){
+    lines.push("[#" + ("0000" + idx).slice(-4) + "]");
+    lines.push("Length=" + length);
+    lines.push("Lyric=" + lyric);
+    lines.push("NoteNum=" + noteNum);
+    if (ps && ps.pby){
+      lines.push("PBS=" + ps.pbs);
+      lines.push("PBW=" + ps.pbw);
+      lines.push("PBY=" + ps.pby);
+    }
+    if (ps && ps.vbr) lines.push("VBR=" + ps.vbr);
+    idx++;
+  }
+  sortedNotes().forEach(function(n){
+    if (n.start > cursor) pushNote(n.start - cursor, "R", 60, null);
+    pushNote(n.length, n.lyric || "あ", n.noteNum, pitchStrings(n));
+    cursor = n.start + n.length;
+  });
+  lines.push("[#TRACKEND]");
+  return lines.join("\r\n") + "\r\n";
+}
+var ustExportUrl = null, jsonExportUrl = null;
+function showDownload(linkEl, blob, name){
+  var url = URL.createObjectURL(blob);
+  linkEl.href = url;
+  linkEl.download = name;
+  linkEl.textContent = "「" + name + "」を保存する（" + Math.max(1, Math.round(blob.size / 1024)) + "KB）";
+  linkEl.className = "savelink show";
+  return url;
+}
+
+/* ---------- UI 同期 ---------- */
+function syncProjectUI(){
+  $("titleInput").value = project.title;
+  $("tempoInput").value = project.tempo;
+}
+function setMode(m){
+  editMode = m;
+  $("modeMove").setAttribute("aria-pressed", m === "move" ? "true" : "false");
+  $("modeDraw").setAttribute("aria-pressed", m === "draw" ? "true" : "false");
+  $("modeErase").setAttribute("aria-pressed", m === "erase" ? "true" : "false");
+  rollScroll.classList.toggle("drawmode", m !== "move");
+}
+
+/* ---------- イベント ---------- */
+els.bankFile.addEventListener("change", async function(){
+  var file = els.bankFile.files[0];
+  els.bankFile.value = "";
+  if (!file) return;
+  stopPlayback(true);
+  try { await loadBank(file); setMsg("音源を読み込んだよ🌙"); }
+  catch(e){ setMsg(e.message, true); }
+});
+els.ustFile.addEventListener("change", async function(){
+  var file = els.ustFile.files[0];
+  els.ustFile.value = "";
+  if (!file) return;
+  try {
+    var buf = await file.arrayBuffer();
+    if (looksLikeZip(buf))
+      throw new Error("これはzipファイルみたいです。音源zipは「単独音音源」のほうで選んでね。ここではUSTファイルを選んでください。");
+    var text = decodeSmart(buf);
+    if (!looksLikeUst(text))
+      throw new Error("USTファイルとして読めませんでした。USTファイル（.ust）を選んでね。");
+    setUst(parseUst(text, file.name));
+    setMsg("USTを読み込んだよ🌙");
+  } catch(e){ setMsg(e.message, true); }
+});
+els.synthBtn.addEventListener("click", function(){
+  useSynth = !useSynth;
+  els.synthBtn.setAttribute("aria-pressed", useSynth ? "true" : "false");
+  refreshNotes();
+});
+els.demoBtn.addEventListener("click", function(){ setUst(demoUst()); setMsg("お試しの「きらきら星」を入れたよ🌙"); });
+els.playBtn.addEventListener("click", function(){
+  if (mode === "playing") pause(); else play();
+});
+els.stopBtn.addEventListener("click", function(){ stopPlayback(false); });
+els.rewindBtn.addEventListener("click", function(){ seekTo(0); });
+els.exportBtn.addEventListener("click", exportWav);
+els.seek.addEventListener("pointerdown", function(){ seekDragging = true; });
+els.seek.addEventListener("pointerup", function(){ seekDragging = false; });
+els.seek.addEventListener("input", function(){
+  els.timeCur.textContent = fmtTime(parseFloat(els.seek.value));
+  positionPlayhead(parseFloat(els.seek.value));
+});
+els.seek.addEventListener("change", function(){
+  seekDragging = false;
+  seekTo(parseFloat(els.seek.value));
+});
+
+$("modeMove").addEventListener("click", function(){ setMode("move"); });
+$("modeDraw").addEventListener("click", function(){ setMode("draw"); });
+$("modeErase").addEventListener("click", function(){ setMode("erase"); });
+$("snapSel").addEventListener("change", function(){ snapTicks = parseInt(this.value, 10); });
+$("lenSel").addEventListener("change", function(){ defLenTicks = parseInt(this.value, 10); });
+$("undoBtn").addEventListener("click", function(){ restoreHistory(historyIdx - 1); });
+$("redoBtn").addEventListener("click", function(){ restoreHistory(historyIdx + 1); });
+$("delBtn").addEventListener("click", function(){
+  if (selId != null){ deleteNote(selId); setMsg("音符を消したよ。"); }
+});
+$("zoomIn").addEventListener("click", function(){ setZoom(pxPerTick * 1.3, rowH * 1.15); });
+$("zoomOut").addEventListener("click", function(){ setZoom(pxPerTick / 1.3, rowH / 1.15); });
+$("followBtn").addEventListener("click", function(){
+  followPlay = !followPlay;
+  this.setAttribute("aria-pressed", followPlay ? "true" : "false");
+});
+
+$("tempoInput").addEventListener("change", function(){
+  var v = clamp(Math.round(parseFloat(this.value)) || 120, 30, 300);
+  this.value = v;
+  if (v === project.tempo) return;
+  var fraction = (mode === "playing" || mode === "paused") && scaledTotal() > 0
+    ? currentPosition() / scaledTotal() : null;
+  project.tempo = v;
+  commit(null);
+  if (fraction != null) restartKeepingPosition(fraction);
+});
+$("titleInput").addEventListener("input", function(){
+  project.title = this.value;
+  rebuildUst(); autosave();
+});
+$("titleInput").addEventListener("change", function(){ recordHistory(); });
+
+$("lyricInput").addEventListener("input", function(){
+  var n = findNote(selId);
+  if (!n) return;
+  n.lyric = this.value.trim() || "あ";
+  rebuildUst(); refreshNotes();
+});
+$("lyricInput").addEventListener("change", function(){
+  var n = findNote(selId);
+  if (n){ n.lyric = this.value.trim() || "あ"; commit(null); }
+});
+$("lyricInput").addEventListener("keydown", function(e){
+  if (e.key === "Enter"){ e.preventDefault(); stepSelection(1); }
+});
+$("prevNoteBtn").addEventListener("click", function(){ stepSelection(-1); });
+$("nextNoteBtn").addEventListener("click", function(){ stepSelection(1); });
+$("batchBtn").addEventListener("click", function(){
+  var syllables = splitSyllables($("batchLyric").value);
+  var notes = sortedNotes();
+  if (!notes.length){ setMsg("先に音符を置いてね。", true); return; }
+  if (!syllables.length){ setMsg("歌詞を入力してね。", true); return; }
+  var count = Math.min(syllables.length, notes.length);
+  for (var i = 0; i < count; i++) notes[i].lyric = syllables[i];
+  commit(null);
+  setMsg(count + "個の音符に歌詞を割り当てたよ🌙" +
+    (syllables.length > notes.length ? "（歌詞が" + (syllables.length - notes.length) + "音あまっています）" : "") +
+    (notes.length > syllables.length ? "（音符が" + (notes.length - syllables.length) + "個あまっています）" : ""));
+});
+
+$("ustExportBtn").addEventListener("click", function(){
+  if (!project.notes.length){ setMsg("先に音符を置いてね。", true); return; }
+  var text = buildUstText();
+  var sjis = encodeSJIS(text);
+  var blob = sjis
+    ? new Blob([sjis], { type: "application/octet-stream" })
+    : new Blob([text], { type: "text/plain;charset=utf-8" });
+  if (ustExportUrl) URL.revokeObjectURL(ustExportUrl);
+  ustExportUrl = showDownload($("ustSaveLink"), blob, (project.title || "song") + ".ust");
+  setMsg("USTを書き出したよ🌙 下のボタンから保存してね。" + (sjis ? "（Shift_JIS）" : "（UTF-8）"));
+});
+var newArmed = false, newTimer = null;
+$("newBtn").addEventListener("click", function(){
+  if (!newArmed){
+    newArmed = true;
+    this.textContent = "本当に全部消す？もう一度タップ";
+    var btn = this;
+    newTimer = setTimeout(function(){ newArmed = false; btn.textContent = "新規（全消し）"; }, 3000);
+    return;
+  }
+  clearTimeout(newTimer); newArmed = false;
+  this.textContent = "新規（全消し）";
+  stopPlayback(true);
+  project = { title: "", tempo: project.tempo, notes: [], defaultVib: project.defaultVib };
+  selId = null; topNote = 84; botNote = 48;
+  syncProjectUI(); commit(null);
+  centerPitch(65);
+  setMsg("新しい曲にしたよ🌙");
+});
+
+/* プロジェクト保存・読み込み */
+$("projSaveBtn").addEventListener("click", function(){
+  autosave();
+  $("projStatus").textContent = "保存しました（" + new Date().toLocaleTimeString("ja-JP") + "）。";
+  setMsg("プロジェクトを保存したよ🌙");
+});
+$("projLoadBtn").addEventListener("click", function(){
+  var p = loadSavedProject();
+  if (!p){ $("projStatus").textContent = "保存されたプロジェクトがありません。"; return; }
+  stopPlayback(true);
+  topNote = 84; botNote = 48;
+  normalizeProject(p);
+  syncProjectUI(); commit(null);
+  $("projStatus").textContent = "保存した曲を開きました。";
+});
+var clearArmed = false, clearTimer = null;
+$("projClearBtn").addEventListener("click", function(){
+  if (!clearArmed){
+    clearArmed = true;
+    this.textContent = "本当に消す？もう一度タップ";
+    var btn = this;
+    clearTimer = setTimeout(function(){ clearArmed = false; btn.textContent = "保存を消す"; }, 3000);
+    return;
+  }
+  clearTimeout(clearTimer); clearArmed = false;
+  this.textContent = "保存を消す";
+  try { localStorage.removeItem(PROJ_KEY); } catch(e){}
+  $("projStatus").textContent = "保存を消しました（今の曲はそのままです）。";
+});
+$("jsonExportBtn").addEventListener("click", function(){
+  var blob = new Blob([JSON.stringify(project, null, 2)], { type: "application/json" });
+  if (jsonExportUrl) URL.revokeObjectURL(jsonExportUrl);
+  jsonExportUrl = showDownload($("jsonSaveLink"), blob, (project.title || "project") + ".json");
+  setMsg("プロジェクトを書き出したよ🌙 下のボタンから保存してね。");
+});
+$("jsonFile").addEventListener("change", async function(){
+  var file = this.files[0];
+  this.value = "";
+  if (!file) return;
+  try {
+    var p = JSON.parse(await file.text());
+    if (!p || !Array.isArray(p.notes)) throw new Error("プロジェクトファイルとして読めませんでした。");
+    stopPlayback(true);
+    topNote = 84; botNote = 48;
+    normalizeProject(p);
+    syncProjectUI(); commit(null);
+    setMsg("プロジェクトを開いたよ🌙");
+  } catch(e){ setMsg(e.message, true); }
+});
+
+/* 再生・音源設定 */
+$("volume").addEventListener("input", function(){
+  settings.volume = parseInt(this.value, 10) / 100;
+  $("volumeVal").textContent = this.value + "%";
+  if (master) master.gain.value = settings.volume;
+});
+function syncTranspose(){ $("trVal").textContent = fmtSigned(settings.transpose, ""); }
+$("trDown").addEventListener("click", function(){
+  settings.transpose = clamp(settings.transpose - 1, -24, 24);
+  syncTranspose(); restartKeepingPosition();
+});
+$("trUp").addEventListener("click", function(){
+  settings.transpose = clamp(settings.transpose + 1, -24, 24);
+  syncTranspose(); restartKeepingPosition();
+});
+$("loopBtn").addEventListener("click", function(){
+  settings.loop = !settings.loop;
+  this.setAttribute("aria-pressed", settings.loop ? "true" : "false");
+  this.textContent = "母音ループ：" + (settings.loop ? "オン" : "オフ");
+  restartKeepingPosition();
+});
+$("normBtn").addEventListener("click", function(){
+  settings.normalize = !settings.normalize;
+  this.setAttribute("aria-pressed", settings.normalize ? "true" : "false");
+  this.textContent = "音量そろえ：" + (settings.normalize ? "オン" : "オフ");
+  restartKeepingPosition();
+});
+function syncBaseVal(){ $("baseVal").textContent = noteName(settings.baseNote) + "（" + settings.baseNote + "）"; }
+$("baseDown").addEventListener("click", function(){
+  settings.baseNote = clamp(settings.baseNote - 1, 36, 84);
+  syncBaseVal(); saveProfile(); manualBaseInfo(); restartKeepingPosition();
+});
+$("baseUp").addEventListener("click", function(){
+  settings.baseNote = clamp(settings.baseNote + 1, 36, 84);
+  syncBaseVal(); saveProfile(); manualBaseInfo(); restartKeepingPosition();
+});
+$("applyDetectedBtn").addEventListener("click", function(){
+  applyDetectedBase(); restartKeepingPosition();
+});
+function bindTuningSlider(id, valId, get, set, fmt){
+  $(id).addEventListener("input", function(){
+    set(parseFloat(this.value));
+    $(valId).textContent = fmt(get());
+    saveProfile();
+  });
+  $(id).addEventListener("change", function(){
+    warmScheduleCachesAsync(); restartKeepingPosition();
+  });
+}
+bindTuningSlider("cents", "centsVal",
+  function(){ return settings.cents; },
+  function(v){ settings.cents = v; manualBaseInfo(); },
+  function(v){ return fmtSigned(v, "¢"); });
+bindTuningSlider("startOffset", "startOffsetVal",
+  function(){ return tuning.startOffsetMs; },
+  function(v){ tuning.startOffsetMs = v; },
+  function(v){ return fmtSigned(v, "ms"); });
+bindTuningSlider("preScale", "preScaleVal",
+  function(){ return tuning.preScale; },
+  function(v){ tuning.preScale = v; },
+  function(v){ return v + "%"; });
+bindTuningSlider("attackMs", "attackVal",
+  function(){ return tuning.attackMs; },
+  function(v){ tuning.attackMs = v; },
+  function(v){ return v + "ms"; });
+els.testBtn.addEventListener("click", playTest);
+els.tuningReset.addEventListener("click", function(){
+  tuning = { startOffsetMs: TUNING_DEFAULTS.startOffsetMs,
+             preScale: TUNING_DEFAULTS.preScale, attackMs: TUNING_DEFAULTS.attackMs };
+  saveProfile(); syncTuningUI(); restartKeepingPosition();
+  setMsg("微調整をリセットしたよ。");
+});
+document.addEventListener("keydown", function(e){
+  var tag = (e.target && e.target.tagName) || "";
+  if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
+  if ((e.key === "Delete" || e.key === "Backspace") && selId != null){
+    e.preventDefault(); deleteNote(selId);
+  } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z"){
+    e.preventDefault();
+    restoreHistory(historyIdx + (e.shiftKey ? 1 : -1));
+  } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "y"){
+    e.preventDefault(); restoreHistory(historyIdx + 1);
+  } else if (e.key === " "){
+    e.preventDefault();
+    if (mode === "playing") pause(); else play();
+  }
+});
+
+
+/* ---------- 調声UI ---------- */
+var pitchUiReady = false;
+var PITCH_FIELDS = [
+  { id: "pScoop", valId: "pScoopVal", key: "scoop", raw: "bend",
+    fmt: function(v){ return fmtSigned(Math.round(v), "¢"); } },
+  { id: "pScoopMs", valId: "pScoopMsVal", key: "scoopMs", raw: "bend",
+    fmt: function(v){ return Math.round(v) + "ms"; } },
+  { id: "pFall", valId: "pFallVal", key: "fall", raw: "bend",
+    fmt: function(v){ return fmtSigned(Math.round(v), "¢"); } },
+  { id: "pFallMs", valId: "pFallMsVal", key: "fallMs", raw: "bend",
+    fmt: function(v){ return Math.round(v) + "ms"; } },
+  { id: "pVibDepth", valId: "pVibDepthVal", key: "vibDepth", raw: "vib",
+    fmt: function(v){ return Math.round(v) + "¢"; } },
+  { id: "pVibRate", valId: "pVibRateVal", key: "vibRate", raw: "vib",
+    fmt: function(v){ return (+v).toFixed(1) + "Hz"; } },
+  { id: "pVibStart", valId: "pVibStartVal", key: "vibStart", raw: "vib",
+    fmt: function(v){ return Math.round(v) + "%から"; } }
+];
+var DEFAULT_VIB_FIELDS = [
+  { id: "dVibDepth", valId: "dVibDepthVal", key: "depth",
+    fmt: function(v){ return Math.round(v) + "¢"; } },
+  { id: "dVibRate", valId: "dVibRateVal", key: "rate",
+    fmt: function(v){ return (+v).toFixed(1) + "Hz"; } },
+  { id: "dVibStart", valId: "dVibStartVal", key: "start",
+    fmt: function(v){ return Math.round(v) + "%から"; } }
+];
+var PITCH_PRESETS = {
+  none:   { scoop: 0, scoopMs: 140, fall: 0, fallMs: 160,
+            vibDepth: 0, vibRate: 5.5, vibStart: 45 },
+  weak:   { scoop: -60, scoopMs: 120, fall: -40, fallMs: 120,
+            vibDepth: 25, vibRate: 5.0, vibStart: 55 },
+  mid:    { scoop: -120, scoopMs: 160, fall: -80, fallMs: 160,
+            vibDepth: 45, vibRate: 5.5, vibStart: 40 },
+  strong: { scoop: -200, scoopMs: 220, fall: -150, fallMs: 200,
+            vibDepth: 80, vibRate: 6.0, vibStart: 25 }
+};
+function pitchInfoText(n, ep){
+  if (!n) return "音符を選ぶと調声できます。";
+  return "選択中：「" + n.lyric + "」 " + noteName(n.noteNum) +
+    (ep.vibExplicit ? "／ビブラートはこの音符の設定" : "／ビブラートは全体の既定");
+}
+function drawPitchPreview(n, ep){
+  var svg = $("pitchPreview");
+  if (!svg) return;
+  var out = "<line x1='0' y1='36' x2='320' y2='36' stroke='#2a3a73' stroke-dasharray='4 4'/>";
+  if (n && ep){
+    var durMs = noteDurMs(n), steps = 90, d = "";
+    for (var i = 0; i <= steps; i++){
+      var frac = i / steps;
+      var cents = pitchCentsAt(ep, frac * durMs, durMs);
+      var x = 8 + frac * 304;
+      var y = clamp(36 - cents / 100 * 22, 4, 68);
+      d += (i ? "L" : "M") + x.toFixed(1) + " " + y.toFixed(1);
+    }
+    out += "<path d='" + d + "' fill='none' stroke='#ff9ecf' stroke-width='2.4' stroke-linecap='round'/>";
+  }
+  svg.innerHTML = out;
+}
+function syncPitchUI(){
+  if (!pitchUiReady) return;
+  var n = findNote(selId), ep = n ? effectivePitch(n) : null;
+  $("pitchSelInfo").textContent = pitchInfoText(n, ep);
+  PITCH_FIELDS.forEach(function(f){
+    var el = $(f.id);
+    el.disabled = !n;
+    if (n){ el.value = ep[f.key]; $(f.valId).textContent = f.fmt(ep[f.key]); }
+  });
+  document.querySelectorAll("[data-pitch-preset]").forEach(function(b){
+    b.disabled = !n;
+  });
+  $("pitchPreviewBtn").disabled = !n;
+  $("pitchApplyAllBtn").disabled = !n;
+  $("pitchResetBtn").disabled = !n;
+  var dv = defaultVib();
+  DEFAULT_VIB_FIELDS.forEach(function(f){
+    $(f.id).value = dv[f.key];
+    $(f.valId).textContent = f.fmt(dv[f.key]);
+  });
+  drawPitchPreview(n, ep);
+}
+PITCH_FIELDS.forEach(function(f){
+  var el = $(f.id);
+  el.addEventListener("input", function(){
+    var n = findNote(selId);
+    if (!n) return;
+    if (!n.pitch) n.pitch = {};
+    /* 個別設定へ切り替える時点で、現在の有効値（全体の既定や
+       USTから読み込んだ値）を同じグループ全部に引き継いでから
+       触った項目だけ上書きする。そうしないと、深さだけ触った
+       ときに速さ・開始位置が初期値へ戻ってしまう。 */
+    var ep0 = effectivePitch(n);
+    if (f.raw === "bend"){
+      n.pitch.scoop = ep0.scoop; n.pitch.scoopMs = ep0.scoopMs;
+      n.pitch.fall = ep0.fall; n.pitch.fallMs = ep0.fallMs;
+      delete n.pitch.rawPbs; delete n.pitch.rawPbw; delete n.pitch.rawPby;
+    } else {
+      n.pitch.vibDepth = ep0.vibDepth; n.pitch.vibRate = ep0.vibRate;
+      n.pitch.vibStart = ep0.vibStart;
+      delete n.pitch.rawVbr;
+    }
+    n.pitch[f.key] = parseFloat(this.value);
+    var ep = effectivePitch(n);
+    PITCH_FIELDS.forEach(function(pf){
+      if (pf.raw === f.raw){
+        $(pf.id).value = ep[pf.key];
+        $(pf.valId).textContent = pf.fmt(ep[pf.key]);
+      }
+    });
+    $("pitchSelInfo").textContent = pitchInfoText(n, ep);
+    rebuildUst(); renderNotes();
+    drawPitchPreview(n, ep);
+  });
+  el.addEventListener("change", function(){
+    var n = findNote(selId);
+    if (!n) return;
+    commit(null);
+    previewNote(n.noteNum, n.lyric, n);
+  });
+});
+DEFAULT_VIB_FIELDS.forEach(function(f){
+  var el = $(f.id);
+  el.addEventListener("input", function(){
+    if (!project.defaultVib)
+      project.defaultVib = { depth: 0, rate: 5.5, start: 45 };
+    project.defaultVib[f.key] = parseFloat(this.value);
+    $(f.valId).textContent = f.fmt(project.defaultVib[f.key]);
+    rebuildUst(); renderNotes();
+    var n = findNote(selId);
+    if (n && !(n.pitch && n.pitch.vibDepth != null)){
+      drawPitchPreview(n, effectivePitch(n));
+      PITCH_FIELDS.forEach(function(pf){
+        if (pf.raw === "vib"){
+          var ep = effectivePitch(n);
+          $(pf.id).value = ep[pf.key];
+          $(pf.valId).textContent = pf.fmt(ep[pf.key]);
+        }
+      });
+    }
+  });
+  el.addEventListener("change", function(){ commit(null); });
+});
+document.querySelectorAll("[data-pitch-preset]").forEach(function(btn){
+  btn.addEventListener("click", function(){
+    var n = findNote(selId);
+    if (!n) return;
+    var preset = PITCH_PRESETS[btn.getAttribute("data-pitch-preset")];
+    if (!preset) return;
+    n.pitch = { scoop: preset.scoop, scoopMs: preset.scoopMs,
+                fall: preset.fall, fallMs: preset.fallMs,
+                vibDepth: preset.vibDepth, vibRate: preset.vibRate,
+                vibStart: preset.vibStart };
+    commit(null);
+    previewNote(n.noteNum, n.lyric, n);
+  });
+});
+$("pitchPreviewBtn").addEventListener("click", function(){
+  var n = findNote(selId);
+  if (n) previewNote(n.noteNum, n.lyric, n);
+});
+$("pitchApplyAllBtn").addEventListener("click", function(){
+  var n = findNote(selId);
+  if (!n || !project.notes.length) return;
+  var ep = effectivePitch(n);
+  project.notes.forEach(function(m){
+    m.pitch = { scoop: ep.scoop, scoopMs: ep.scoopMs,
+                fall: ep.fall, fallMs: ep.fallMs,
+                vibDepth: ep.vibDepth, vibRate: ep.vibRate,
+                vibStart: ep.vibStart };
+  });
+  commit(null);
+  setMsg("全音符に同じ調声を付けたよ🌙");
+});
+$("pitchResetBtn").addEventListener("click", function(){
+  var n = findNote(selId);
+  if (!n) return;
+  delete n.pitch;
+  commit(null);
+  previewNote(n.noteNum, n.lyric, n);
+  setMsg("この音符の調声を消したよ（ビブラートは全体の既定に戻ります）。");
+});
+pitchUiReady = true;
+
+/* ---------- 初期化 ---------- */
+(function init(){
+  var saved = loadSavedProject();
+  if (saved && saved.notes && saved.notes.length){
+    normalizeProject(saved);
+  } else {
+    /* 初回はお試しの「きらきら星」＋仮の音で、すぐ試せるように */
+    var parsed = demoUst(), tick = 0;
+    project = { title: "きらきら星", tempo: parsed.tempo, notes: [],
+                defaultVib: { depth: 30, rate: 5.5, start: 45 } };
+    parsed.notes.forEach(function(n){
+      var note = { id: nextId++, lyric: n.lyric, noteNum: n.noteNum,
+                   start: tick, length: n.length };
+      var pitch = pitchFromUst(n);
+      if (pitch) note.pitch = pitch;
+      project.notes.push(note);
+      tick += n.length;
+    });
+    useSynth = true;
+    els.synthBtn.setAttribute("aria-pressed", "true");
+  }
+  syncProjectUI();
+  syncBaseVal(); syncTranspose();
+  rebuildUst();
+  renderGrid();
+  refreshNotes();
+  recordHistory();
+  syncUndoBtns();
+  centerPitch(64);
+})();
+})();
+
+</script>
+</body>
+</html>
