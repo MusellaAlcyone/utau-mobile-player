@@ -364,7 +364,7 @@
       <button class="toggle" id="loopToggle" type="button" aria-pressed="true">オン</button>
     </div>
     <div class="setrow">
-      <div class="label"><div class="t">音量をそろえる</div><div class="d">音ごとの録音レベルの差をならします。</div></div>
+      <div class="label"><div class="t">音量をそろえる</div><div class="d">音ごとの録音レベルの差をならします。ピークの大きい音は持ち上げすぎないよう頭打ちさせて、歪みを防ぎます。</div></div>
       <button class="toggle" id="normToggle" type="button" aria-pressed="true">オン</button>
     </div>
   </section>
@@ -379,7 +379,7 @@
   </section>
 
   <p class="foot">
-    <b>対応しているもの：</b>単独音（CV）音源zip、基準音程の自動検出とサンプルごとのピッチ補正（音源ごとに保存した設定が優先）、oto.ini の左ブランク／先行発声／右ブランク、USTのテンポ変更・音量（Intensity）・子音速度（Velocity）、モード2のピッチベンドとビブラート（簡易）、長音の母音ループ（安定区間の選択＋継ぎ目のクロスフェード）。音の頭が途切れる音源は「音源の微調整」で開始位置などを音源ごとに調整・保存できます。<br />
+    <b>対応しているもの：</b>単独音（CV）音源zip、基準音程の自動検出とサンプルごとのピッチ補正（音源ごとに保存した設定が優先）、oto.ini の左ブランク／先行発声／右ブランク、USTのテンポ変更・音量（Intensity）・子音速度（Velocity）、モード2のピッチベンドとビブラート（簡易）、長音の母音ループ（安定区間の選択＋継ぎ目のクロスフェード）、ピークを抑えるソフトリミッター。音の頭が途切れる音源は「音源の微調整」で開始位置などを音源ごとに調整・保存できます。<br />
     <b>未対応：</b>連続音（VCV）のクロスフェード合成、resamplerのフォルマント保持、フラグ（g・BREなど）。ピッチ変更は再生速度方式なので、音程が基準から大きく離れるほど声質も変わります。
   </p>
 </main>
@@ -652,17 +652,45 @@ async function parseZip(arrayBuffer, onProgress){
 /*ZIP-END*/
 
 /* ---------- audio context ---------- */
+/* Master chain: volume -> gentle compressor -> soft-clipping ceiling.
+   The compressor used to run with the Web Audio defaults (knee 30dB,
+   attack 3ms) at threshold -14 / ratio 6: a 3ms attack modulates the
+   gain inside a single pitch period (2.5-4ms for a singing voice),
+   which is audible as distortion/pumping, and nothing stopped
+   overlapping notes (crossfades, Intensity up to 1.6, volume 100)
+   from hard-clipping at the destination. Now the compressor only
+   evens out level (10ms attack, ratio 3), and a WaveShaper ceiling
+   that is exactly linear up to 0.75 and asymptotes near 0.93 catches
+   the rare summed peak softly instead. Normal playback peaks around
+   0.3-0.45, well inside the linear region. The same chain feeds the
+   wav export so both sound alike. Returns the input gain node. */
+function makeMasterChain(ctx){
+  var comp = ctx.createDynamicsCompressor();
+  comp.threshold.value = -16; comp.knee.value = 18; comp.ratio.value = 3;
+  comp.attack.value = 0.01; comp.release.value = 0.24;
+  var shaper = ctx.createWaveShaper();
+  var curve = new Float32Array(1024);
+  for (var i = 0; i < curve.length; i++){
+    var x = i / (curve.length - 1) * 2 - 1;
+    var a = Math.abs(x);
+    var y = a <= 0.75 ? a : 0.75 + 0.23 * Math.tanh((a - 0.75) / 0.23);
+    curve[i] = x < 0 ? -y : y;
+  }
+  shaper.curve = curve;
+  shaper.oversample = "2x";
+  comp.connect(shaper);
+  shaper.connect(ctx.destination);
+  var input = ctx.createGain();
+  input.gain.value = settings.volume;
+  input.connect(comp);
+  return input;
+}
 function ensureCtx(){
   if (!actx){
     var AC = window.AudioContext || window.webkitAudioContext;
     if (!AC) throw new Error("このブラウザはWeb Audioに対応していません。");
     actx = new AC();
-    var comp = actx.createDynamicsCompressor();
-    comp.threshold.value = -14; comp.ratio.value = 6;
-    comp.connect(actx.destination);
-    master = actx.createGain();
-    master.gain.value = settings.volume;
-    master.connect(comp);
+    master = makeMasterChain(actx);
   }
   return actx;
 }
@@ -702,7 +730,23 @@ function computeNorm(buffer, offsetMs, cutoffMs){
   for (var i = start; i < end; i += step){ sum += ch[i] * ch[i]; count++; }
   var rms = count ? Math.sqrt(sum / count) : 0;
   if (rms < 0.001) return 1;
-  return clamp(0.16 / rms, 0.4, 2.2);
+  /* Peak-aware cap: RMS alone can demand a large boost for a quiet but
+     peaky sample (peak 1.0, RMS 0.05 -> x2.2), which then hard-clips
+     even before overlapping notes sum. Never boost a sample's own peak
+     past 0.9; the note gain and master headroom do the rest. (Teto
+     tandoku itself is peak ~0.5 / RMS ~0.19, so this cap does not
+     change its level -- it guards other banks.) */
+  var peak = 0;
+  for (var c = 0; c < buffer.numberOfChannels; c++){
+    var data = buffer.getChannelData(c);
+    for (var j = start; j < end; j++){
+      var a = Math.abs(data[j]);
+      if (a > peak) peak = a;
+    }
+  }
+  var gain = clamp(0.16 / rms, 0.4, 2.2);
+  if (peak > 0) gain = Math.min(gain, 0.9 / peak);
+  return gain;
 }
 
 /* ---------- base pitch auto-detection ----------
@@ -724,27 +768,61 @@ function medianOf(values){
 /* Fundamental frequency of one window by a YIN-style difference
    function (autocorrelation based, cumulative-mean normalized, which
    resists octave errors better than a plain autocorrelation peak).
-   The window is decimated to ~16kHz first: plenty for F0 and fast
-   enough to run over several samples on a phone. Returns Hz or null
-   when the window is silent or not clearly periodic. */
+   The window is low-passed and decimated to ~16kHz first: plenty for
+   F0 and fast enough to run over several samples on a phone. Returns
+   Hz or null when the window is silent or not clearly periodic.
+
+   The low-pass (4th-order Butterworth, 1kHz) is load-bearing, not a
+   nicety: on i-vowels the strong high harmonics make the difference
+   function dip below threshold about a semitone sharp of the true
+   period. Kasane Teto's き (true ~312Hz) estimated as ~331Hz whenever
+   the AudioContext ran at 48kHz (iPhone), so per-sample correction
+   shifted it a semitone flat and the first き・ら・き of the demo
+   sounded distorted; at 44.1kHz the decimation happened to attenuate
+   the harmonics enough to hide it. Keeping only the fundamental and
+   its first harmonics makes the estimate sample-rate independent. */
 function estimateF0(data, sampleRate, startSec, endSec){
   var start = clamp(Math.floor(startSec * sampleRate), 0, data.length);
   var end = clamp(Math.floor(endSec * sampleRate), 0, data.length);
   if (end - start < sampleRate * 0.04) return null;
+  /* Filter from a little before the window so the biquad transient
+     settles before the analysed part. */
+  var warm = Math.min(start, Math.floor(sampleRate * 0.03));
+  var seg = new Float32Array(end - start + warm);
+  var i, j;
+  for (i = 0; i < seg.length; i++) seg[i] = data[start - warm + i];
+  var rawEnergy = 0;
+  for (i = warm; i < seg.length; i++) rawEnergy += seg[i] * seg[i];
+  if (Math.sqrt(rawEnergy / Math.max(1, seg.length - warm)) < 0.004) return null;
+  var cutoff = Math.min(1000, sampleRate * 0.4);
+  var w0 = 2 * Math.PI * cutoff / sampleRate;
+  var cosW = Math.cos(w0), sinW = Math.sin(w0);
+  [0.54119610, 1.30656297].forEach(function(q){   // Butterworth stage Qs
+    var alpha = sinW / (2 * q);
+    var b0 = (1 - cosW) / 2, b1 = 1 - cosW, b2 = (1 - cosW) / 2;
+    var a0 = 1 + alpha, a1 = -2 * cosW, a2 = 1 - alpha;
+    var x1 = 0, x2 = 0, y1 = 0, y2 = 0;
+    for (var k = 0; k < seg.length; k++){
+      var x0 = seg[k];
+      var y0 = (b0 * x0 + b1 * x1 + b2 * x2 - a1 * y1 - a2 * y2) / a0;
+      x2 = x1; x1 = x0; y2 = y1; y1 = y0;
+      seg[k] = y0;
+    }
+  });
   var factor = Math.max(1, Math.round(sampleRate / 16000));
   var n = Math.floor((end - start) / factor);
   if (n < 256) return null;
-  var x = new Float32Array(n), mean = 0, i, j;
+  var x = new Float32Array(n), mean = 0;
   for (i = 0; i < n; i++){
-    var sum = 0, base = start + i * factor;
-    for (j = 0; j < factor; j++) sum += data[base + j];
+    var sum = 0, base = warm + i * factor;
+    for (j = 0; j < factor; j++) sum += seg[base + j];
     x[i] = sum / factor;
     mean += x[i];
   }
   mean /= n;
   var energy = 0;
   for (i = 0; i < n; i++){ x[i] -= mean; energy += x[i] * x[i]; }
-  if (Math.sqrt(energy / n) < 0.004) return null;   // effectively silent
+  if (Math.sqrt(energy / n) < 0.0015) return null;   // no fundamental energy
   var sr = sampleRate / factor;
   var minLag = Math.max(2, Math.floor(sr / 600));
   var maxLag = Math.min(n - 2, Math.ceil(sr / 65));
@@ -1155,6 +1233,7 @@ function refreshNotes(){
   els.chips.innerHTML = html;
   curIndex = -1;
   updateTransportUI();
+  warmScheduleCachesAsync();
 }
 
 /* ---------- scheduling ---------- */
@@ -1531,7 +1610,9 @@ function buildSchedule(ctx, destination, startAt, fromSec){
     }
     src.connect(gain);
 
-    var peak2 = 0.9 * vol * (settings.normalize ? e.norm : 1);
+    /* 0.8 (was 0.9) leaves headroom for the crossfade overlap with the
+       neighbouring note before the master soft ceiling has to act. */
+    var peak2 = 0.8 * vol * (settings.normalize ? e.norm : 1);
     /* Short attack fade only (click suppression). The oto overlap used to
        be applied here as a fade-in of up to 90ms, which softened/clipped
        the consonant head on every note. Extension notes instead get a
@@ -1567,6 +1648,42 @@ function buildSchedule(ctx, destination, startAt, fromSec){
   return created;
 }
 
+/* ---------- schedule cache warming ----------
+   buildSchedule lazily runs per-sample pitch estimation and loop-region
+   analysis. That work must NOT happen after the start time is fixed:
+   the audio clock keeps running while the main thread crunches, so on
+   a phone the first sources can be created with start times already in
+   the past, which makes them fire immediately and bunch up/overlap at
+   the head of the song. Warm the caches first (asynchronously after a
+   bank/UST load so tap-to-sound stays snappy, synchronously as a
+   guarantee right before scheduling), then fix the start time. */
+var warmToken = 0;
+function warmNoteCache(n){
+  if (!n || n.rest || !n.entry || useSynth) return;
+  var rate = noteRate(n, n.entry);   // caches the pitch deviation
+  if (settings.loop){
+    var timing = sampleTiming(n.entry, n.velocity, rate);
+    loopRegionFor(n.entry, timing.srcStart, timing.srcEnd);
+  }
+}
+function warmScheduleCaches(){
+  if (!ust || !bank || useSynth) return;
+  warmToken++;   // cancel any async warming; this pass covers it
+  ust.notes.forEach(warmNoteCache);
+}
+function warmScheduleCachesAsync(){
+  var token = ++warmToken;
+  if (!ust || !bank || useSynth) return;
+  var notes = ust.notes.slice(), i = 0;
+  var step = function(){
+    if (token !== warmToken) return;
+    var t0 = Date.now();
+    while (i < notes.length && Date.now() - t0 < 12) warmNoteCache(notes[i++]);
+    if (i < notes.length) setTimeout(step, 0);
+  };
+  setTimeout(step, 0);
+}
+
 /* ---------- transport ---------- */
 function ready(){
   if (!ust) return "先にUSTを読み込んでね（お試しUSTでもOK）。";
@@ -1597,7 +1714,8 @@ function scheduleFrom(fromSec){
   ensureCtx();
   stopTest();
   stopSources();
-  var startAt = actx.currentTime + 0.06 + headroomFor(fromSec);
+  warmScheduleCaches();   // before fixing startAt: see warming note above
+  var startAt = actx.currentTime + 0.12 + headroomFor(fromSec);
   sources = buildSchedule(actx, master, startAt, fromSec);
   startCtxTime = startAt;
   startOffset = fromSec;
@@ -1759,13 +1877,9 @@ async function exportWav(){
     var sr = 44100;
     var head = headroomFor(0);
     var dur = scaledTotal() + head + 0.4;
+    warmScheduleCaches();
     var off = new OfflineAudioContext(2, Math.ceil(sr * dur), sr);
-    var comp = off.createDynamicsCompressor();
-    comp.threshold.value = -14; comp.ratio.value = 6;
-    comp.connect(off.destination);
-    var m = off.createGain();
-    m.gain.value = settings.volume;
-    m.connect(comp);
+    var m = makeMasterChain(off);
     buildSchedule(off, m, 0.02 + head, 0);
     var rendered = await off.startRendering();
     var blob = encodeWav(rendered);
@@ -1998,7 +2112,7 @@ async function playTest(){
   var startAt = actx.currentTime + 0.05;
   var avail = (timing.srcEnd - timing.srcStart) / rate;
   var dur = Math.min(Math.max(avail, 0.05), 2);
-  var peak = 0.9 * (settings.normalize ? e.norm : 1);
+  var peak = 0.8 * (settings.normalize ? e.norm : 1);
   var fadeIn = clamp(tuning.attackMs / 1000, 0.001, 0.05);
   var fadeOutStart = Math.max(startAt + fadeIn, startAt + dur - 0.06);
   gain.gain.setValueAtTime(0, startAt);
@@ -2154,7 +2268,7 @@ function bindTuning(id, key){
     syncTuningUI();
     saveProfile();
   });
-  $(id).addEventListener("change", function(){ restartKeepingPosition(); });
+  $(id).addEventListener("change", function(){ warmScheduleCachesAsync(); restartKeepingPosition(); });
 }
 bindTuning("startOffset", "startOffsetMs");
 bindTuning("preScale", "preScale");
