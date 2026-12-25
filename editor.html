@@ -227,14 +227,101 @@ footer .stars{color:var(--accent);letter-spacing:.4em}
   border:1px solid var(--line);border-radius:12px}
 .pitchsub{margin:14px 0 0;padding-top:12px;border-top:1px solid var(--line);font-weight:800;font-size:15px}
 @media (max-width:420px){.pitchrow{grid-template-columns:104px 1fr 60px}}
+/* ---------- 横画面（ランドスケープ） ----------
+   縦画面のレイアウトはそのまま。横持ちではピアノロールを画面いっぱいに
+   広げ、ツールバー類を圧縮して、調声などのカードはロールの下に
+   2〜3列で並べる（スクロールで到達、ロールを覆わない）。 */
+@media (orientation:landscape) and (min-width:700px){
+  main{
+    max-width:1600px;
+    padding-left:max(14px, env(safe-area-inset-left,0px));
+    padding-right:max(14px, env(safe-area-inset-right,0px));
+  }
+  .intro{font-size:13px;margin-bottom:5px}
+  .notice{padding:5px 12px;font-size:13px;margin-bottom:7px}
+  .toolbar{padding:6px 10px;margin-bottom:6px}
+  .msg{margin-bottom:5px}
+  .msg:empty{display:none}
+  .editbar{padding:6px 10px;margin-bottom:7px}
+  #rollScroll{height:min(58dvh,720px)}
+  .panels{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media (orientation:landscape) and (min-width:1180px){
+  .panels{grid-template-columns:repeat(3,minmax(0,1fr))}
+}
+/* スマホ横持ち：高さが足りないので、説明文を畳んでバー類を1行に圧縮し、
+   ピアノロールが残りの画面高を全部使う。カード類はその下に並ぶ。 */
+@media (orientation:landscape) and (max-height:600px){
+  :root{--keys-w:48px;--ruler-h:24px}
+  main{
+    max-width:none;padding-top:6px;
+    padding-left:max(8px, env(safe-area-inset-left,0px));
+    padding-right:max(8px, env(safe-area-inset-right,0px));
+    padding-bottom:calc(18px + max(env(safe-area-inset-bottom,0px), var(--bottom-padding,0px)));
+  }
+  .intro{display:none}
+  .notice{padding:3px 10px;font-size:12.5px;border-radius:9px;margin-bottom:5px;
+    white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .toolbar{top:4px;flex-wrap:nowrap;gap:6px;padding:5px 8px;margin-bottom:5px;border-radius:13px}
+  .playbtn{width:44px;height:44px}
+  .playbtn svg{width:22px;height:22px}
+  .roundbtn{width:38px;height:38px}
+  .now{gap:6px}
+  .now .lyric{width:38px;height:38px;border-radius:10px;font-size:17px}
+  .now .meta{max-width:120px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .tempo{gap:4px}
+  .tempo input{width:58px;min-height:38px}
+  .seekwrap{flex:1 1 120px;min-width:96px;gap:6px}
+  .seekwrap input[type=range]{min-height:30px}
+  /* メッセージはレイアウトを押し下げないよう、下部に浮かぶトーストにする */
+  .msg{
+    position:fixed;left:50%;transform:translateX(-50%);z-index:60;pointer-events:none;
+    bottom:calc(10px + max(env(safe-area-inset-bottom,0px), var(--bottom-padding,0px)));
+    margin:0;padding:6px 16px;min-height:0;max-width:92vw;text-align:center;
+    background:rgba(13,32,24,.94);border:1px solid #2e7d57;border-radius:999px;font-size:13px;
+  }
+  .msg:empty{display:none}
+  .msg.err{background:rgba(48,18,28,.94);border-color:#6e2a3c}
+  .editbar{
+    flex-wrap:nowrap;gap:5px;padding:5px 8px;margin-bottom:6px;border-radius:13px;
+    overflow-x:auto;overscroll-behavior-x:contain;-webkit-overflow-scrolling:touch;
+    scrollbar-width:none;
+  }
+  .editbar::-webkit-scrollbar{display:none}
+  .editbar>*{flex:none}
+  .editbar .spacer{flex:1 0 4px}
+  .seg button{min-height:38px;padding:4px 10px}
+  .editbar select{min-height:38px;padding:2px 6px}
+  .tbtn{min-height:38px;min-width:38px;padding:4px 8px}
+  /* ロールが「バー類を除いた画面高」を全部使う */
+  .rollframe{height:calc(100dvh - 161px);min-height:200px;border-radius:13px}
+  .rollbody{flex:1;min-height:0}
+  .keysclip{min-height:0}
+  #rollScroll{height:auto;min-height:0}
+  .rollstatus{padding:3px 10px;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .warn{padding:4px 10px;font-size:12.5px}
+  .panels{gap:8px;margin-top:8px}
+  .card{padding:12px}
+}
+@media (orientation:landscape) and (max-height:600px) and (min-width:640px){
+  .panels{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media (orientation:landscape) and (max-height:600px) and (max-width:760px){
+  .now .meta{display:none}
+  .tempo{font-size:0}
+  .tempo input{font-size:16px}
+  .seekwrap{min-width:76px}
+}
 </style>
 <meta property="og:title" content="スマホUTAUピアノロール（単独音のみ）">
-<meta property="og:description" content="スマホ・iPadのブラウザでピアノロールに打ち込んでUTAU単独音音源を歌わせるエディタ。単独音のみ対応。">
+<meta property="og:description" content="スマホ・iPadのブラウザでピアノロールに打ち込んでUTAU単独音音源を歌わせるエディタ。">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://musellaalcyone.github.io/utau-mobile-player/editor.html">
-<meta name="twitter:card" content="summary">
+<meta property="og:image" content="https://musellaalcyone.github.io/utau-mobile-player/og-editor.png">
+<meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="スマホUTAUピアノロール（単独音のみ）">
-<meta name="twitter:description" content="スマホ・iPadでUTAU単独音を打ち込んで歌わせるエディタ。">
+<meta name="twitter:description" content="スマホ・iPadのブラウザでピアノロールに打ち込んでUTAU単独音音源を歌わせるエディタ。">
+<meta name="twitter:image" content="https://musellaalcyone.github.io/utau-mobile-player/og-editor.png">
 </head>
 <body>
 <main>
@@ -3010,6 +3097,32 @@ function syncScrollPanes(){
   rulerEl.style.transform = "translateX(" + (-rollScroll.scrollLeft) + "px)";
 }
 rollScroll.addEventListener("scroll", syncScrollPanes, { passive: true });
+
+/* 縦⇄横の回転で見ていた場所（ロールの中心）を見失わないようにする。
+   キーボード表示などの通常のリサイズでは何もしない。 */
+var viewCenter = null;
+function rememberViewCenter(){
+  viewCenter = {
+    x: rollScroll.scrollLeft + rollScroll.clientWidth / 2,
+    y: rollScroll.scrollTop + rollScroll.clientHeight / 2
+  };
+}
+rollScroll.addEventListener("scroll", rememberViewCenter, { passive: true });
+var wasLandscape = window.matchMedia("(orientation: landscape)").matches;
+window.addEventListener("resize", function(){
+  var isLandscape = window.matchMedia("(orientation: landscape)").matches;
+  if (isLandscape === wasLandscape) return;
+  wasLandscape = isLandscape;
+  if (!viewCenter) return;
+  var cx = viewCenter.x, cy = viewCenter.y;
+  requestAnimationFrame(function(){
+    rollScroll.scrollLeft = Math.max(0, cx - rollScroll.clientWidth / 2);
+    rollScroll.scrollTop = Math.max(0, cy - rollScroll.clientHeight / 2);
+    syncScrollPanes();
+    rememberViewCenter();
+  });
+});
+requestAnimationFrame(rememberViewCenter);
 
 function positionPlayhead(posSec){
   if (!ust || !ust.total){ playheadEl.style.display = "none"; return; }
