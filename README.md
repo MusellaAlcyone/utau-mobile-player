@@ -1,6 +1,6 @@
 # スマホUTAUプレイヤー
 
-スマホのブラウザでUTAU単独音音源を歌わせるプレイヤーです。AIは使いません。普通のJavaScript（Web Audio API）だけで動きます。
+スマホのブラウザでUTAU単独音音源を歌わせるプレイヤーです。実行時にAIは不要です。普通のJavaScript（Web Audio API）だけで動きます。
 
 ## 使い方
 
