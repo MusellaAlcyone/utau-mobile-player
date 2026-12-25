@@ -5,7 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
 <meta name="color-scheme" content="light dark" />
 <link rel="icon" href="data:," />
-<title>スマホUTAUプレイヤー</title>
+<title>スマホUTAUプレイヤー（単独音のみ）</title>
+<meta name="description" content="スマホのブラウザでUTAU単独音音源を歌わせるプレイヤー。単独音音源のみ対応で、連続音（VCV）音源には対応していません。" />
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
 <link href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@400;700;800&display=swap" rel="stylesheet" />
@@ -63,6 +64,7 @@
   main{position:relative; z-index:1; max-width:880px; margin:0 auto; padding:18px 14px 40px}
   .intro{font-size:15px; line-height:1.7; color:var(--sub); margin:2px 4px 16px}
   .intro b{color:var(--ink)}
+  .notice{background:var(--chip);border:1.5px solid var(--gold);border-radius:14px;padding:10px 14px;margin:0 0 12px;font-weight:800;font-size:15px;line-height:1.6;text-align:center;color:var(--ink)}
   .grid{display:grid; grid-template-columns:1fr 1fr; gap:12px}
   @media (max-width:640px){ .grid{grid-template-columns:1fr} }
   .card{
@@ -216,40 +218,41 @@
     .playbtn:active,.roundbtn:active,.filebtn:active{transform:none}
   }
 </style>
-<meta property="og:title" content="スマホUTAUプレイヤー">
-<meta property="og:description" content="スマホのブラウザでUTAU単独音音源を歌わせるプレイヤー。音源zipとUSTを読み込むだけ。実行時にAI不要。">
+<meta property="og:title" content="スマホUTAUプレイヤー（単独音のみ）">
+<meta property="og:description" content="スマホのブラウザでUTAU単独音音源を歌わせるプレイヤー。単独音のみ対応、連続音には対応していません。">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://musellaalcyone.github.io/utau-mobile-player/">
 <meta name="twitter:card" content="summary">
-<meta name="twitter:title" content="スマホUTAUプレイヤー">
-<meta name="twitter:description" content="スマホのブラウザでUTAU単独音音源を歌わせるプレイヤー。音源zipとUSTを読み込むだけ。">
+<meta name="twitter:title" content="スマホUTAUプレイヤー（単独音のみ）">
+<meta name="twitter:description" content="スマホのブラウザでUTAU単独音音源を歌わせるプレイヤー。単独音のみ対応です。">
 </head>
 <body>
 <main>
-  <p class="intro"><b>音源zip</b>と<b>UST</b>を選ぶだけで、スマホのブラウザでそのまま歌わせられます。ファイルは端末の中だけで処理されます。</p>
+  <p class="intro"><b>単独音の音源zip</b>と<b>UST</b>を選ぶだけで、スマホのブラウザでそのまま歌わせられます。ファイルは端末の中だけで処理されます。</p>
+  <p class="notice">単独音音源のみ対応です。連続音（VCV）音源には対応していません。</p>
 
   <div class="grid">
-    <section class="card" aria-label="音源の読み込み">
-      <div class="step"><span class="num">1</span><h2>音源zip</h2><span class="hint">単独音wav + oto.ini</span></div>
+    <section class="card" aria-label="単独音音源の読み込み">
+      <div class="step"><span class="num">1</span><h2>単独音音源zip</h2><span class="hint">単独音wav + oto.ini（連続音は未対応）</span></div>
       <label class="filebtn" id="bankBtn" for="bankFile">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
-        <span id="bankBtnText">音源zipを選ぶ</span>
+        <span id="bankBtnText">単独音音源zipを選ぶ</span>
       </label>
       <!-- accept は付けないこと: iOSは .ust のような未知の拡張子を指定すると
            ファイルをグレーアウトして選べなくしてしまう。形式チェックは読み込み時に行う -->
       <input type="file" id="bankFile" />
-      <div class="status" id="bankStatus">まだ読み込んでいません。「あ.wav」形式の単独音が入ったzipに対応しています。</div>
+      <div class="status" id="bankStatus">まだ読み込んでいません。「あ.wav」形式の単独音音源のみ対応です。連続音（VCV）音源には対応していません。</div>
       <button class="subbtn" id="synthBtn" type="button" aria-pressed="false">音源なしで仮の音（シンセ）で再生する</button>
     </section>
 
     <section class="card" aria-label="USTの読み込み">
-      <div class="step"><span class="num">2</span><h2>UST</h2><span class="hint">歌詞とメロディー</span></div>
+      <div class="step"><span class="num">2</span><h2>UST</h2><span class="hint">単独音表記の歌詞とメロディー</span></div>
       <label class="filebtn" id="ustBtn" for="ustFile">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>
         <span id="ustBtnText">USTファイルを選ぶ</span>
       </label>
       <input type="file" id="ustFile" />
-      <div class="status" id="ustStatus">まだ読み込んでいません。Shift_JIS / UTF-8 どちらでも読めます。</div>
+      <div class="status" id="ustStatus">まだ読み込んでいません。歌詞は単独音表記（「か」など）のUSTを使ってね。Shift_JIS / UTF-8 どちらでも読めます。</div>
       <button class="subbtn" id="demoBtn" type="button">お試しUST（きらきら星）を使う</button>
     </section>
   </div>
@@ -379,8 +382,9 @@
   </section>
 
   <p class="foot">
-    <b>対応しているもの：</b>単独音（CV）音源zip、基準音程の自動検出とサンプルごとのピッチ補正（音源ごとに保存した設定が優先）、oto.ini の左ブランク／先行発声／右ブランク、USTのテンポ変更・音量（Intensity）・子音速度（Velocity）、モード2のピッチベンドとビブラート（簡易）、長音の母音ループ（安定区間の選択＋継ぎ目のクロスフェード）、ピークを抑えるソフトリミッター。音の頭が途切れる音源は「音源の微調整」で開始位置などを音源ごとに調整・保存できます。<br />
-    <b>未対応：</b>連続音（VCV）のクロスフェード合成、resamplerのフォルマント保持、フラグ（g・BREなど）。ピッチ変更は再生速度方式なので、音程が基準から大きく離れるほど声質も変わります。
+    <b>このプレイヤーは単独音音源のみ対応で、連続音には対応していません。</b><br />
+    <b>対応しているもの：</b>単独音（CV）音源zip、単独音表記（「か」など）のUST、oto.ini の左ブランク／先行発声／オーバーラップ／右ブランクを使った前後の音のクロスフェード、基準音程の自動検出とサンプルごとのピッチ補正（音源ごとに保存した設定が優先）、USTのテンポ変更・音量（Intensity）・子音速度（Velocity）、モード2のピッチベンドとビブラート（簡易）、長音の母音ループ（安定区間の選択＋継ぎ目のクロスフェード）、ピークを抑えるソフトリミッター。音の頭が途切れる音源は「音源の微調整」で開始位置などを音源ごとに調整・保存できます。<br />
+    <b>未対応：</b>連続音（VCV）音源（読み込むと対応していない旨を表示します）、resamplerのフォルマント保持、フラグ（g・BREなど）、prefix.mapによる多音階音源の音程ごとの切り替え。ピッチ変更は再生速度方式なので、音程が基準から大きく離れるほど声質も変わります。
   </p>
 </main>
 
@@ -887,7 +891,10 @@ function entryF0(e){
              : buf.duration;
   srcEnd = clamp(srcEnd, 0, buf.duration);
   var vowelStart = (e.offset + Math.max(e.consonant, 0)) / 1000;
-  if (e.consonant < 30) vowelStart = e.offset / 1000 + (srcEnd - e.offset / 1000) * 0.35;
+  /* Without a usable consonant range, guess where the main vowel is:
+     later in a VCV sample, whose head is the previous vowel. */
+  if (e.consonant < 30)
+    vowelStart = e.offset / 1000 + (srcEnd - e.offset / 1000) * (e.isVCV ? 0.55 : 0.35);
   vowelStart = clamp(vowelStart, 0, srcEnd);
   if (srcEnd - vowelStart < 0.08){
     vowelStart = buf.duration * 0.3;
@@ -921,9 +928,12 @@ function detectBasePitch(entries){
     seenPath[e.path] = true;
     if (/息|breath|sil|無音/i.test(e.alias || "")) return;
     if (!e.buffer || e.buffer.duration < 0.15) return;
-    var tier = Object.prototype.hasOwnProperty.call(vowelOrder, e.alias) ? 0
+    /* Pure vowels first; in a VCV bank those are "- あ" / "a あ"
+       (or romaji "- a"), so match the syllable part too. */
+    var syllable = (e.alias || "").split(/\s+/).pop();
+    var tier = Object.prototype.hasOwnProperty.call(vowelOrder, syllable) ? 0
              : /[あいうえお]$/.test(e.alias || "") ? 1 : 2;
-    cands.push({ e: e, tier: tier, order: tier === 0 ? vowelOrder[e.alias] : 99 });
+    cands.push({ e: e, tier: tier, order: tier === 0 ? vowelOrder[syllable] : 99 });
   });
   cands.sort(function(a, b){
     if (a.tier !== b.tier) return a.tier - b.tier;
@@ -952,6 +962,25 @@ function detectBasePitch(entries){
 }
 /*PITCH-END*/
 
+/* Share of VCV-style aliases ("a か") among a bank's aliases, used to
+   tell a 連続音 bank apart from a 単独音 one. This player is 単独音-only
+   for now: a VCV bank is refused with a message instead of being sung
+   wrong. (The VCV synthesis code below stays for a later release.) */
+function vcvStats(aliases){
+  var seen = {}, vcv = 0, cv = 0;
+  aliases.forEach(function(alias){
+    if (!alias || seen[alias]) return;
+    seen[alias] = true;
+    if (/息|breath|sil|無音/i.test(alias)) return;
+    if (aliasPrefix(alias)) vcv++; else cv++;
+  });
+  return { vcv: vcv, cv: cv, ratio: (vcv + cv) ? vcv / (vcv + cv) : 0 };
+}
+function vcvBankError(){
+  return new Error("これは連続音（VCV）音源みたいです。このプレイヤーは単独音音源のみ対応で、" +
+    "連続音には対応していません。単独音音源のzipを選んでね。" +
+    (bank ? "前に読み込んだ「" + bank.name + "」はそのまま使えます。" : ""));
+}
 async function loadBank(file){
   ensureCtx();
   stopTest();
@@ -960,8 +989,8 @@ async function loadBank(file){
   var zipBuf = await file.arrayBuffer();
   if (!looksLikeZip(zipBuf)){
     if (looksLikeUst(decodeSmart(zipBuf.slice(0, 8192))))
-      throw new Error("これはUSTファイルみたいです。「2 UST」のほうで選んでね。ここでは音源zip（.zip）を選んでください。");
-    throw new Error("zipファイルとして読めませんでした。音源zip（.zip）を選んでね。");
+      throw new Error("これはUSTファイルみたいです。「2 UST」のほうで選んでね。ここでは単独音音源zip（.zip）を選んでください。");
+    throw new Error("zipファイルとして読めませんでした。単独音音源zip（.zip）を選んでね。");
   }
   var zipFiles = await parseZip(zipBuf, function(done, total){
     els.bankStatus.innerHTML = "zipを解凍しています… " + done + " / " + total;
@@ -995,6 +1024,14 @@ async function loadBank(file){
     parseOto(text).forEach(function(r){ r.dir = dir; otoRows.push(r); });
   }
 
+  /* Refuse a VCV bank up front, before decoding what may be hundreds
+     of wavs, so the message appears promptly instead of after a long
+     load (or a memory crash on a phone). */
+  var earlyAliases = otoRows.length
+    ? otoRows.map(function(r){ return r.alias || baseName(r.file); })
+    : wavPaths.map(function(p){ return baseName(p); });
+  if (vcvStats(earlyAliases).ratio > 0.6) throw vcvBankError();
+
   // decode wavs once each
   var buffers = {};
   var failed = 0;
@@ -1012,10 +1049,20 @@ async function loadBank(file){
 
   var entries = [], aliasMap = new Map(), usedPaths = {};
   function addEntry(entry){
+    entry.prefix = aliasPrefix(entry.alias);
+    entry.isVCV = !!entry.prefix;
     entries.push(entry);
     if (entry.alias && !aliasMap.has(entry.alias)) aliasMap.set(entry.alias, entry);
     var bn = baseName(entry.path);
     if (bn && !aliasMap.has(bn)) aliasMap.set(bn, entry);
+    /* Multi-pitch banks suffix aliases with the recording pitch
+       ("a かC4", "かC4"); register the stripped form too so plain
+       lyrics still resolve (the first pitch folder wins). */
+    [entry.alias, bn].forEach(function(k){
+      if (!k) return;
+      var stripped = k.replace(/[A-G]#?\d$/, "");
+      if (stripped && stripped !== k && !aliasMap.has(stripped)) aliasMap.set(stripped, entry);
+    });
   }
   otoRows.forEach(function(r){
     var cand = (r.dir + r.file).toLowerCase();
@@ -1040,13 +1087,24 @@ async function loadBank(file){
     });
   });
 
-  bank = { name: bankName || file.name.replace(/\.zip$/i, ""), entries: entries, aliasMap: aliasMap, wavCount: decodedCount };
+  /* Bank type from the aliases themselves: a VCV bank's entries look
+     like "a か" / "- か" (previous-vowel prefix + syllable), a CV
+     bank's are bare syllables. Count unique aliases so duplicated
+     oto rows do not skew the ratio. */
+  var stats = vcvStats(entries.map(function(e){ return e.alias; }));
+  var vcvCount = stats.vcv, cvCount = stats.cv;
+  var bankType = stats.ratio > 0.6 ? "vcv" : stats.ratio > 0.15 ? "mixed" : "cv";
+  if (bankType === "vcv") throw vcvBankError();
+  var bankTypeLabel = bankType === "mixed" ? "単独音＋連続音" : "単独音（CV）";
+  bank = { name: bankName || file.name.replace(/\.zip$/i, ""), entries: entries, aliasMap: aliasMap,
+           wavCount: decodedCount, type: bankType, typeLabel: bankTypeLabel,
+           vcvCount: vcvCount, cvCount: cvCount };
   var profileInfo = applyBankProfile();
   populateTestSelect();
   useSynth = false;
   els.synthBtn.setAttribute("aria-pressed", "false");
   els.bankBtn.classList.add("loaded");
-  els.bankBtnText.textContent = "別の音源zipを選ぶ";
+  els.bankBtnText.textContent = "別の単独音音源zipを選ぶ";
   var det = profileInfo.detected;
   var baseLine = profileInfo.kind === "auto"
       ? "<br><span class='ok'>基準音程を自動検出：" + noteName(settings.baseNote) + "</span>（約" +
@@ -1063,9 +1121,12 @@ async function loadBank(file){
       : "<br><span class='err'>基準音程を自動検出できませんでした</span>（初期値 A#3。下の設定で手動調整できます）";
   els.bankStatus.innerHTML =
     "<span class='name'>" + esc(bank.name) + "</span><br>" +
-    "<span class='ok'>読み込み完了</span>：wav " + decodedCount + "音" +
+    "<span class='ok'>読み込み完了</span>：" + bankTypeLabel + "音源／wav " + decodedCount + "音" +
     (otoPaths.length ? "／oto.ini " + otoRows.length + "行" : "／oto.iniなし（ファイル名で対応付け）") +
     baseLine +
+    (bankType === "mixed"
+      ? "<br><span class='err'>連続音を含む音源ですが、このプレイヤーは単独音のみ対応です。単独音の音を優先して再生します（連続音としては再生されません）。</span>"
+      : "") +
     (failed ? "<br><span class='err'>" + failed + "音はデコードできませんでした</span>" : "");
   refreshNotes();
 }
@@ -1117,10 +1178,13 @@ function setUst(parsed){
   ust = parsed;
   els.ustBtn.classList.add("loaded");
   els.ustBtnText.textContent = "別のUSTを選ぶ";
+  var vcvLyrics = ust.notes.filter(function(n){ return !!parseLyric(n.lyric).prefix; }).length;
   els.ustStatus.innerHTML =
     "<span class='name'>" + esc(ust.projectName || ust.name) + "</span><br>" +
     "<span class='ok'>読み込み完了</span>：音符 " + ust.notes.length + "個／テンポ " +
-    Math.round(ust.tempo) + "／長さ " + fmtTime(ust.total);
+    Math.round(ust.tempo) + "／長さ " + fmtTime(ust.total) +
+    (vcvLyrics ? "<br><span class='err'>連続音表記（VCV）の歌詞が " + vcvLyrics +
+      "個あります。このプレイヤーは単独音のみ対応のため、単独音の音で再生します（連続音としては再生されません）。</span>" : "");
   refreshNotes();
 }
 function demoUst(){
@@ -1165,25 +1229,106 @@ var ROMAJI = {
 function isRest(lyric){
   return lyric === "R" || lyric === "r" || lyric === "休" || lyric === "";
 }
-function resolveEntry(lyric, prevEntry){
+/* ---------- VCV (連続音) lyric handling ----------
+   A VCV alias/lyric is "<previous vowel> <syllable>": "a か" is the
+   sample recorded transitioning from あ into か, "- か" starts a
+   phrase. VCV USTs write the prefix explicitly; with a CV UST and a
+   VCV bank the prefix is built from the previous note's vowel (the
+   first note of a phrase gets "-"). */
+var KANA_PREFIX = {"あ":"a", "い":"i", "う":"u", "え":"e", "お":"o", "ん":"n"};
+function parseLyric(lyric){
+  var m = /^([aiueonAIUEON\-])\s+(.+)$/.exec(lyric || "");
+  if (m) return { prefix: m[1].toLowerCase(), syllable: m[2].trim() };
+  m = /^([あいうえおん])\s+(.+)$/.exec(lyric || "");
+  if (m) return { prefix: KANA_PREFIX[m[1]], syllable: m[2].trim() };
+  return { prefix: null, syllable: lyric };
+}
+/* The VCV prefix of a bank alias, or null for a CV alias. The
+   syllable part is length-limited so breath aliases like
+   "- breath" are not mistaken for VCV entries. */
+function aliasPrefix(alias){
+  var m = /^([aiueon\-])\s+(\S+)$/.exec(alias || "");
+  if (!m) return null;
+  if (!/^([ぁ-んァ-ヶー]{1,3}|[a-z]{1,4})$/.test(m[2])) return null;
+  return m[1];
+}
+var KANA_VOWEL = {};
+[["a", "あかさたなはまやらわがざだばぱぁゃゎ"],
+ ["i", "いきしちにひみりゐぃぎじぢびぴ"],
+ ["u", "うくすつぬふむゆるぐずづぶぷぅゅ"],
+ ["e", "えけせてねへめれゑぇげぜでべぺ"],
+ ["o", "おこそとのほもよろをごぞどぼぽぉょを"]].forEach(function(pair){
+  pair[1].split("").forEach(function(c){ KANA_VOWEL[c] = pair[0]; });
+});
+KANA_VOWEL["ん"] = "n";
+/* The vowel a lyric ends on, for building the next note's VCV
+   prefix: "か"->a, "きゃ"->a, "ん"->n, romaji "ka"->a. Returns
+   undefined for ー/っ (the previous vowel carries over) and null
+   when unknown (the next note then starts a phrase with "-"). */
+function lyricVowel(lyric){
+  var s = parseLyric(lyric).syllable || "";
+  s = KATA_TO_HIRA(s).replace(/[A-G]#?\d$/, "").replace(/_.+$/, "");
+  if (!s) return null;
+  var last = s.charAt(s.length - 1);
+  if (last === "ー" || last === "っ") return undefined;
+  if (KANA_VOWEL[last]) return KANA_VOWEL[last];
+  var lower = s.toLowerCase();
+  if (/^[a-z]+$/.test(lower)){
+    var lc = lower.charAt(lower.length - 1);
+    if ("aiueo".indexOf(lc) >= 0) return lc;
+    if (lc === "n") return "n";
+  }
+  return null;
+}
+var KANA_TO_ROMAJI = {};
+Object.keys(ROMAJI).forEach(function(r){
+  if (!KANA_TO_ROMAJI[ROMAJI[r]]) KANA_TO_ROMAJI[ROMAJI[r]] = r;
+});
+/* Spellings of one syllable in fallback order: as written, without
+   pitch/underscore suffixes, hiragana, big-kana form, common
+   substitutions, and romaji<->kana. */
+function syllableVariants(base){
+  var out = [];
+  function push(x){ x = (x || "").trim(); if (x && out.indexOf(x) < 0) out.push(x); }
+  push(base);
+  push(base.replace(/[A-G]#?\d$/, ""));
+  push(base.replace(/_.+$/, ""));
+  var hira = KATA_TO_HIRA(base);
+  push(hira);
+  push(hira.split("").map(function(c){ return SMALL_TO_BIG[c] || c; }).join(""));
+  if (hira === "を") push("お");
+  if (hira === "づ") push("ず");
+  if (hira === "ぢ") push("じ");
+  var lower = base.toLowerCase();
+  if (ROMAJI[lower]) push(ROMAJI[lower]);
+  if (KANA_TO_ROMAJI[hira]) push(KANA_TO_ROMAJI[hira]);
+  return out;
+}
+function resolveEntry(lyric, prevEntry, prevVowel){
   if (!bank) return null;
   var map = bank.aliasMap;
   if (lyric === "ー" || lyric === "-") return prevEntry || null;
-  var cands = [lyric];
-  if (lyric.indexOf(" ") >= 0) cands.push(lyric.split(/\s+/).pop());      // VCV prefix strip
-  var base = cands[cands.length - 1];
-  cands.push(base.replace(/[A-G]#?\d$/, ""));                              // pitch suffix
-  cands.push(base.replace(/_.+$/, ""));
-  var hira = KATA_TO_HIRA(base);
-  cands.push(hira);
-  cands.push(hira.split("").map(function(c){ return SMALL_TO_BIG[c] || c; }).join(""));
-  if (hira === "を") cands.push("お");
-  if (hira === "づ") cands.push("ず");
-  if (hira === "ぢ") cands.push("じ");
-  var lower = base.toLowerCase();
-  if (ROMAJI[lower]) cands.push(ROMAJI[lower]);
-  for (var i = 0; i < cands.length; i++){
-    if (cands[i] && map.has(cands[i])) return map.get(cands[i]);
+  var parsed = parseLyric(lyric);
+  var vars = syllableVariants(parsed.syllable);
+  /* 単独音-only for now, so the bare CV syllable wins: a mixed
+     CV+VCV bank sings with its CV samples, and a VCV UST on a CV
+     bank still resolves. VCV forms are only a fallback for a
+     syllable with no CV sample (e.g. a bank whose vowels exist
+     only as "- あ"); pure VCV banks are refused at load time. */
+  var i, j, key;
+  for (j = 0; j < vars.length; j++){
+    if (map.has(vars[j])) return map.get(vars[j]);
+  }
+  var prefixes = [];
+  if (parsed.prefix) prefixes.push(parsed.prefix);
+  var built = prevVowel || "-";
+  if (prefixes.indexOf(built) < 0) prefixes.push(built);
+  if (prefixes.indexOf("-") < 0) prefixes.push("-");
+  for (i = 0; i < prefixes.length; i++){
+    for (j = 0; j < vars.length; j++){
+      key = prefixes[i] + " " + vars[j];
+      if (map.has(key)) return map.get(key);
+    }
   }
   return null;
 }
@@ -1195,28 +1340,38 @@ function refreshNotes(){
     updateTransportUI();
     return;
   }
-  var prev = null, missingSet = {}, matched = 0, singable = 0;
+  var prev = null, prevVowel = null, missingSet = {}, matched = 0, singable = 0;
   ust.notes.forEach(function(n){
     n.rest = isRest(n.lyric);
-    n.entry = n.rest ? null : resolveEntry(n.lyric, prev);
+    n.syllable = parseLyric(n.lyric).syllable;
+    n.entry = n.rest ? null : resolveEntry(n.lyric, prev, prevVowel);
     /* "ー" / "-" extends the previous vowel: it must not retrigger the
        consonant, or a held note sounds re-articulated every note value. */
     n.extension = (n.lyric === "ー" || n.lyric === "-");
-    if (!n.rest){
+    /* The resolved sample's VCV prefix ("a" in "a か"), used by the
+       scheduler to crossfade from the previous note. */
+    n.prefix = (n.entry && n.entry.isVCV && !n.extension) ? n.entry.prefix : null;
+    if (n.rest){
+      prev = null;
+      prevVowel = null;
+    } else {
       singable++;
       if (n.entry){ matched++; prev = n.entry; }
       else { n.missing = true; missingSet[n.lyric] = true; }
+      var v = lyricVowel(n.lyric);
+      if (v !== undefined) prevVowel = v;
     }
     if (n.entry) n.missing = false;
   });
   var missingList = Object.keys(missingSet);
   els.notesSum.textContent =
     "音符 " + ust.notes.length + "個" +
-    (bank ? "／音源あり " + matched + " / " + singable : useSynth ? "／仮の音で再生" : "／音源未読み込み");
+    (bank ? "／" + bank.typeLabel + "音源で音源あり " + matched + " / " + singable
+          : useSynth ? "／仮の音で再生" : "／音源未読み込み");
   if (bank && !useSynth && missingList.length){
     els.missingWarn.textContent =
       "音源に見つからない歌詞（無音になります）：" + missingList.join("、") +
-      "。連続音用USTの場合は前母音付き表記でも自動で単独音に寄せています。";
+      "。歌詞の表記が単独音音源と合っているか確認してね（このプレイヤーは単独音のみ対応です）。";
     els.missingWarn.className = "warn show";
   } else {
     els.missingWarn.className = "warn";
@@ -1224,10 +1379,12 @@ function refreshNotes(){
   var html = "";
   ust.notes.forEach(function(n, i){
     var cls = "chip" + (n.rest ? " rest" : "") + (n.missing && bank && !useSynth ? " missing" : "");
-    var label = n.rest ? "休" : n.lyric;
-    var sub = n.rest ? "R" : noteName(n.noteNum) + (n.missing && bank && !useSynth ? " ・なし" : "");
+    var label = n.rest ? "休" : (n.syllable || n.lyric);
+    var sub = n.rest ? "R"
+      : (n.prefix ? n.prefix + "→" : "") + noteName(n.noteNum) +
+        (n.missing && bank && !useSynth ? " ・なし" : "");
     html += "<button type='button' class='" + cls + "' data-i='" + i + "' aria-label='" +
-      esc(label) + " " + esc(sub) + "'><span class='l'>" + esc(label) +
+      esc(n.rest ? label : n.lyric) + " " + esc(sub) + "'><span class='l'>" + esc(label) +
       "</span><span class='n'>" + esc(sub) + "</span></button>";
   });
   els.chips.innerHTML = html;
@@ -1318,11 +1475,46 @@ function sampleTiming(e, velocity, rate){
              : e.cutoff < 0 ? e.offset / 1000 + (-e.cutoff) / 1000
              : buf.duration;
   srcEnd = clamp(srcEnd, srcStartMs / 1000 + 0.02, buf.duration);
+  /* Overlap point: how long after playback starts the sample reaches
+     offset+overlap, the point where a VCV crossfade from the previous
+     note completes. Velocity compresses the whole preutterance
+     region, so the overlap point scales with it. Banks that leave
+     overlap unset (0, or not inside the preutterance region) get the
+     usual rule of thumb, overlap = preutterance / 3. */
+  var overlapEffMs = e.overlap * tuning.preScale / 100;
+  if (!(overlapEffMs > 0 && overlapEffMs < preEffMs)) overlapEffMs = preEffMs * 0.35;
+  var overlapPosMs = e.offset + preEffMs * (1 - velFactor) + overlapEffMs * velFactor;
   return {
     srcStart: srcStartMs / 1000,
     srcEnd: srcEnd,
-    prePlay: (preEffMs * velFactor - actualShiftMs) / 1000 / rate
+    prePlay: (preEffMs * velFactor - actualShiftMs) / 1000 / rate,
+    overlapDur: Math.max(0.005, (overlapPosMs - srcStartMs) / 1000 / rate)
   };
+}
+/* Crossfade window for a VCV note whose sample starts with the
+   previous vowel ("a か"), relative to the note's beat (both values
+   <= 0). With a contiguous previous note this is UTAU's envelope:
+   fade in from the sample start (beat - preutterance) to the overlap
+   point, while the previous note fades out over the same window, so
+   the baked-in vowel transition takes over seamlessly. The window
+   is not allowed to start before the previous note has begun, which
+   is what keeps fast passages from smearing two notes back. Without
+   a previous note (phrase start, after a rest, previous sample
+   missing) the head vowel would sound like an extra syllable, so
+   the fade-in moves late and suppresses it instead. */
+function vcvFadeWindow(n, prevDurSec){
+  var timing = sampleTiming(n.entry, n.velocity, noteRate(n, n.entry));
+  if (prevDurSec == null){
+    var w = clamp(timing.prePlay - timing.overlapDur, 0.025, 0.35);
+    return { start: -w, end: 0 };
+  }
+  var start = -timing.prePlay;
+  var earliest = -prevDurSec + Math.min(0.03, prevDurSec * 0.25);
+  if (start < earliest) start = earliest;
+  var end = -timing.prePlay + timing.overlapDur;
+  if (end < start + 0.025) end = start + 0.025;
+  if (end > 0) end = 0;
+  return { start: start, end: end };
 }
 /* ---------- seamless vowel loop for held notes ----------
    Looping the raw tail (consonant end -> cutoff) clicks/pulses on every
@@ -1340,7 +1532,7 @@ var LOOP_CROSSFADE_SEC = 0.04;
 var EXTENSION_CROSSFADE_SEC = 0.04;
 function loopRegionFor(e, srcStart, srcEnd){
   var vowelStart = (e.offset + Math.max(e.consonant, 0)) / 1000;
-  if (e.consonant < 30) vowelStart = srcStart + (srcEnd - srcStart) * 0.4;
+  if (e.consonant < 30) vowelStart = srcStart + (srcEnd - srcStart) * (e.isVCV ? 0.55 : 0.4);
   vowelStart = clamp(vowelStart, srcStart, srcEnd);
   var key = Math.round(vowelStart * 1000) + ":" + Math.round(srcEnd * 1000);
   if (e._loopRegion && e._loopRegion.key === key) return e._loopRegion.region;
@@ -1558,12 +1750,29 @@ function buildSchedule(ctx, destination, startAt, fromSec){
       }
     }
 
+    /* VCV crossfade window for this note (see vcvFadeWindow), and
+       whether the next note crossfades in the same way -- then this
+       note fades out over that window, ending at the next sample's
+       overlap point, instead of ringing into its consonant. */
+    var prevNote = ust.notes[noteIdx - 1];
+    var prevContiguous = prevNote && !prevNote.rest && prevNote.entry && !useSynth &&
+      Math.abs((prevNote.start + prevNote.dur) - n.start) < 0.001;
+    var vcvWin = (!isExtension && !midNote && n.prefix && n.prefix !== "-")
+      ? vcvFadeWindow(n, prevContiguous ? prevNote.dur / mul : null)
+      : null;
     var next = ust.notes[noteIdx + 1];
     var toExtension = next && !next.rest && next.extension && next.entry;
+    var toVcv = next && !next.rest && next.entry && !useSynth &&
+      next.prefix && next.prefix !== "-" &&
+      Math.abs(next.start - (n.start + n.dur)) < 0.001;
     var desiredStop, fadeOutStart;
     if (toExtension){
       desiredStop = noteEndAbs + 0.01;
       fadeOutStart = noteEndAbs - EXTENSION_CROSSFADE_SEC;
+    } else if (toVcv){
+      var winNext = vcvFadeWindow(next, n.dur / mul);
+      fadeOutStart = noteEndAbs + winNext.start;
+      desiredStop = noteEndAbs + winNext.end + 0.005;
     } else if (next && !next.rest && next.entry && !useSynth){
       /* Crossfade into the next consonant instead of letting this vowel
          ring at full volume over its attack. */
@@ -1613,32 +1822,56 @@ function buildSchedule(ctx, destination, startAt, fromSec){
     /* 0.8 (was 0.9) leaves headroom for the crossfade overlap with the
        neighbouring note before the master soft ceiling has to act. */
     var peak2 = 0.8 * vol * (settings.normalize ? e.norm : 1);
-    /* Short attack fade only (click suppression). The oto overlap used to
-       be applied here as a fade-in of up to 90ms, which softened/clipped
-       the consonant head on every note. Extension notes instead get a
-       full equal-power crossfade in, matching the previous note's
-       crossfade out, so the held vowel neither dips nor re-attacks. */
+    /* Short attack fade only (click suppression) for CV notes: the oto
+       overlap used to be applied here as a fade-in of up to 90ms,
+       which softened/clipped the consonant head on every note.
+       Extension notes and VCV notes instead get a full equal-power
+       crossfade in, matching the previous note's crossfade out, so
+       the vowel neither dips nor re-attacks. */
     var fadeIn = isExtension
       ? Math.max(0.005, noteStartAbs - playStart)
-      : clamp(tuning.attackMs / 1000, 0.001, 0.05);
+      : vcvWin
+        ? Math.max(0.005, (noteStartAbs + vcvWin.end) - playStart)
+        : clamp(tuning.attackMs / 1000, 0.001, 0.05);
     var naturalEnd = useLoop ? Infinity : playStart + (srcEnd - offsetInSrc) / rate;
     var stopAt = Math.min(desiredStop, naturalEnd);
     if (!toExtension && !(next && !next.rest && next.entry))
       fadeOutStart = stopAt - 0.045;
     if (stopAt <= playStart + 0.01) return;
-    fadeIn = Math.min(fadeIn, Math.max(0.001, (stopAt - playStart) / 3));
-    fadeOutStart = clamp(fadeOutStart, playStart + fadeIn + 0.001, Math.max(playStart + fadeIn + 0.001, stopAt - 0.005));
-    if (isExtension){
+    /* The fade-out must not start inside the fade-in curve (Web Audio
+       rejects overlapping curve events), so clamp against the real
+       fade-in end even when the attack fade itself is shortened. */
+    var fadeInEnd = playStart + fadeIn;
+    if (!vcvWin && !isExtension)
+      fadeIn = Math.min(fadeIn, Math.max(0.001, (stopAt - playStart) / 3));
+    fadeOutStart = clamp(fadeOutStart, fadeInEnd + 0.001, Math.max(fadeInEnd + 0.001, stopAt - 0.005));
+    if (vcvWin){
+      var vcvFadeStart = noteStartAbs + vcvWin.start;
+      var vcvFadeEnd = noteStartAbs + vcvWin.end;
+      if (vcvFadeStart > playStart + 0.001){
+        gain.gain.setValueAtTime(0, playStart);
+        gain.gain.setValueCurveAtTime(fadeCurve(peak2, true), vcvFadeStart,
+          Math.max(0.01, vcvFadeEnd - vcvFadeStart));
+      } else {
+        gain.gain.setValueCurveAtTime(fadeCurve(peak2, true), playStart,
+          Math.max(0.01, vcvFadeEnd - playStart));
+      }
+    } else if (isExtension){
       gain.gain.setValueCurveAtTime(fadeCurve(peak2, true), playStart, fadeIn);
     } else {
       gain.gain.setValueAtTime(0, playStart);
       gain.gain.linearRampToValueAtTime(peak2, playStart + fadeIn);
     }
-    if (toExtension){
+    if ((toExtension || toVcv) && stopAt - fadeOutStart > 0.001){
       gain.gain.setValueCurveAtTime(fadeCurve(peak2, false), fadeOutStart, stopAt - fadeOutStart);
-    } else {
+    } else if (fadeOutStart < stopAt){
       gain.gain.setValueAtTime(peak2, fadeOutStart);
       gain.gain.linearRampToValueAtTime(0, stopAt);
+    } else {
+      /* Sample ends before the fade-in completes (pathological oto):
+         still ramp down instead of hard-stopping at full gain. */
+      gain.gain.setValueAtTime(peak2, Math.max(fadeInEnd, stopAt - 0.01));
+      gain.gain.linearRampToValueAtTime(0, stopAt + 0.01);
     }
     if (!midNote) applyPitchCurve(ctx, src.detune, n, noteStartAbs, noteEndAbs, created);
     src.start(playStart, offsetInSrc);
@@ -1687,7 +1920,7 @@ function warmScheduleCachesAsync(){
 /* ---------- transport ---------- */
 function ready(){
   if (!ust) return "先にUSTを読み込んでね（お試しUSTでもOK）。";
-  if (!bank && !useSynth) return "先に音源zipを読み込むか、「仮の音」をオンにしてね。";
+  if (!bank && !useSynth) return "先に単独音音源zipを読み込むか、「仮の音」をオンにしてね。";
   return "";
 }
 function currentPosition(){
@@ -1819,9 +2052,10 @@ function updateProgress(pos){
     highlight(idx);
     if (idx >= 0){
       var note = ust.notes[idx];
-      els.nowLyric.textContent = note.rest ? "休" : note.lyric;
+      els.nowLyric.textContent = note.rest ? "休" : (note.syllable || note.lyric);
       els.nowNote.textContent = note.rest ? "休符" : noteName(note.noteNum + settings.transpose);
       els.nowPos.textContent = (idx + 1) + " / " + ust.notes.length + " 音目" +
+        (note.prefix ? "（" + note.prefix + " " + (note.syllable || note.lyric) + "）" : "") +
         (note.missing && bank && !useSynth ? "（音源なし）" : "");
     }
   }
@@ -2059,13 +2293,16 @@ function applyBankProfile(){
 function populateTestSelect(){
   var seen = {}, aliases = [];
   if (bank){
-    bank.entries.forEach(function(e){
+    var cvEntries = bank.entries.filter(function(e){ return !e.isVCV; });
+    (cvEntries.length ? cvEntries : bank.entries).forEach(function(e){
       if (e.alias && !seen[e.alias]){ seen[e.alias] = true; aliases.push(e.alias); }
     });
   }
+  var defaultAlias = aliases.indexOf("あ") >= 0 ? "あ"
+                   : aliases.indexOf("- あ") >= 0 ? "- あ" : aliases[0];
   els.testLyric.innerHTML = aliases.length
     ? aliases.map(function(a){
-        return "<option value='" + esc(a) + "'" + (a === "あ" ? " selected" : "") + ">" + esc(a) + "</option>";
+        return "<option value='" + esc(a) + "'" + (a === defaultAlias ? " selected" : "") + ">" + esc(a) + "</option>";
       }).join("")
     : "<option value=''>音源を読み込むと選べます</option>";
 }
@@ -2123,7 +2360,7 @@ async function playTest(){
   src.stop(startAt + dur + 0.05);
   testSource = src;
   src.onended = function(){ if (testSource === src) testSource = null; };
-  els.nowLyric.textContent = e.alias;
+  els.nowLyric.textContent = parseLyric(e.alias).syllable || e.alias;
   els.nowNote.textContent = noteName(settings.baseNote);
   els.nowPos.textContent = "単音テスト中";
   setMsg("単音テスト「" + e.alias + "」：開始位置 " + fmtSigned(tuning.startOffsetMs, "ms") +
@@ -2151,7 +2388,7 @@ els.ustFile.addEventListener("change", async function(){
     if (!file.size) throw new Error("ファイルが空でした。別のUSTファイルを選んでね。");
     var buf = await file.arrayBuffer();
     if (looksLikeZip(buf))
-      throw new Error("これはzipファイルみたいです。音源zipは「1 音源zip」のほうで選んでね。ここではUST（.ust）を選んでください。");
+      throw new Error("これはzipファイルみたいです。単独音音源zipは「1 単独音音源zip」のほうで選んでね。ここではUST（.ust）を選んでください。");
     var text = decodeSmart(buf);
     if (!looksLikeUst(text))
       throw new Error("USTファイルとして読めませんでした（[#SETTING]などが見つかりません）。UST（.ust）ファイルを選んでね。");
@@ -2168,7 +2405,7 @@ els.synthBtn.addEventListener("click", function(){
   if (useSynth && !bank){
     els.bankStatus.innerHTML = "<span class='name'>仮の音（シンセ）</span><br>歌詞は発音されませんが、メロディーとリズムの確認ができます。";
   } else if (!useSynth && !bank){
-    els.bankStatus.textContent = "まだ読み込んでいません。「あ.wav」形式の単独音が入ったzipに対応しています。";
+    els.bankStatus.textContent = "まだ読み込んでいません。「あ.wav」形式の単独音音源のみ対応です。連続音（VCV）音源には対応していません。";
   }
   refreshNotes();
 });
@@ -2291,5 +2528,5 @@ syncTuningUI();
 updateTransportUI();
 })();
 </script>
-<footer style="text-align:center;padding:16px;opacity:.7;font-size:13px">作成者: Alcyone（ミュセラ・アルキオネ）</footer></body>
+<footer style="text-align:center;padding:16px;opacity:.7;font-size:13px">作成者: Alcyone（ミュセラ・アルキオネ）／ 単独音のみ対応</footer></body>
 </html>
